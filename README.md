@@ -1,0 +1,71 @@
+# SAFFY — Monochrome Picture Portfolio & Studio Atelier
+
+High-fashion, mobile-first monochrome photography portfolio featuring **Portrait**, **Wedding**, **Editorials**, client **Review**, an interactive **Booking** desk, and a protected **Admin Studio** for managing photographs, inquiries, and testimonials.
+
+## Quick Start
+
+1. **Install dependencies**
+
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables**
+
+   Copy `.env.example` to `.env.local` and set strong values:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   | Variable | Required | Description |
+   |---|---|---|
+   | `SESSION_SECRET` | Yes (prod) | 32+ char random string used to sign HS256 studio session cookies |
+   | `ADMIN_EMAIL` | Yes | Admin Studio sign-in email |
+   | `ADMIN_PASSWORD` | Yes | Admin Studio password (hashed with `scrypt` into SQLite on first run) |
+   | `DATABASE_PATH` | No | Path to SQLite database file (default `./data/saffy.db`) |
+   | `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL |
+   | `NEXT_PUBLIC_STUDIO_LOCATION` | No | Displayed studio location string |
+
+3. **Run development server**
+
+   The database automatically runs migrations and seeds initial Portrait, Wedding, Editorial plates, Reviews, and the Admin Studio user on boot. You can also run migrations manually:
+
+   ```bash
+   npm run db:migrate
+   npm run dev
+   ```
+
+   - Public portfolio: `http://localhost:3000`
+   - Protected Admin Studio: `http://localhost:3000/admin`
+
+4. **Verify build & types**
+
+   ```bash
+   npm run typecheck
+   npm run build
+   ```
+
+## Folder Structure
+
+- `src/app/` — Next.js App Router pages (`/`, `/admin`) and REST API route handlers (`/api/*`)
+- `src/components/portfolio/` — Hero, 3D Perspective Deck, Monochrome Gallery, Lightbox, Reviews, and Booking UI
+- `src/components/admin/` — Protected Admin Studio login and plate/booking/review management dashboard
+- `src/components/motion/` — Exponential ease-out motion primitives (`MotionConfig`, `ShutterReveal`, `KineticLine`)
+- `src/components/layout/` — Header, mobile thumb dock, and footer
+- `src/db/` — SQLite schema (`schema.sql`), connection singleton (`index.ts`), and seed data
+- `src/services/` — Parameterized database data-access services (`photo`, `booking`, `review`)
+- `src/lib/` — Password hashing & JWT cookies (`auth.ts`), Zod schemas & sanitization (`validation.ts`), binary upload validation (`storage.ts`), JSON response envelopes (`api-response.ts`)
+- `src/config/` — Site branding constants and category definitions
+- `docs/` — [Architecture](docs/ARCHITECTURE.md), [Database & ERD](docs/DATABASE.md), and [REST API](docs/API.md)
+
+## Git Workflow Conventions
+
+- **Branches**: `main` (production), `feat/<scope>` (features), `fix/<scope>` (fixes)
+- **Commits**: Conventional Commits (`feat(gallery): add 3d perspective deck`, `fix(auth): enforce same-origin check`)
+- **Pull Requests**: Require passing `npm run typecheck`, `npm run lint`, and `npm run build`
+
+## Deployment Guide
+
+- **Self-hosted / VPS / Docker (Node 24+)**: Persists SQLite (`./data/saffy.db`) and uploaded media (`./public/uploads`) on a mounted volume. Run `npm run build && npm run start`.
+- **Serverless (Vercel / Cloudflare)**: Swap `src/db/index.ts` to Turso (`@libsql/client`) or Neon Postgres, and swap `src/lib/storage.ts` to Cloudflare R2 / S3 / Vercel Blob (no UI or API contract changes required).

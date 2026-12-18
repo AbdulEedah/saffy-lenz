@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+:root {
+  --bg-obsidian: oklch(0.11 0.005 75);
+  --bg-obsidian-2: oklch(0.16 0.005 75);
+  --bg-paper: oklch(0.96 0.004 80);
+  --bg-paper-2: oklch(0.92 0.004 80);
+  --ink-light: oklch(0.95 0.004 80);
+  --ink-light-muted: oklch(0.70 0.004 75);
+  --ink-dark: oklch(0.14 0.005 75);
+  --ink-dark-muted: oklch(0.45 0.005 75);
+  --line-dark: oklch(0.27 0.004 75);
+  --line-light: oklch(0.84 0.004 80);
+}
+
+@theme inline {
+  --font-display: var(--font-bodoni), Georgia, serif;
+  --font-sans: var(--font-manrope), system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-obsidian);
+  color: var(--ink-light);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-obsidian);
+  color: var(--ink-light);
+  overflow-x: clip;
+  text-rendering: optimizeLegibility;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Monochrome darkroom treatment for photographic cohesion */
+.mono-plate {
+  filter: grayscale(100%) contrast(1.06);
+}
+
+/* Subtle photographic grain overlay using inline SVG noise */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: 0.04;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
