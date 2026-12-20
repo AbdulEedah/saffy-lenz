@@ -13,9 +13,9 @@ export async function GET(req: NextRequest) {
       if (!session) {
         return apiError("UNAUTHORIZED", "Admin authentication required.", 401);
       }
-      return apiSuccess({ reviews: listReviews(true) });
+      return apiSuccess({ reviews: await listReviews(true) });
     }
-    return apiSuccess({ reviews: listReviews(false) });
+    return apiSuccess({ reviews: await listReviews(false) });
   } catch (error) {
     logServerError("GET /api/reviews", error);
     return apiError("INTERNAL_ERROR", "Unable to load reviews.", 500);
@@ -34,6 +34,6 @@ export const POST = withAdmin("POST /api/reviews", "Unable to create review.", a
     );
   }
 
-  const review = createReview(parsed.data);
+  const review = await createReview(parsed.data);
   return apiSuccess({ review }, 201);
 });

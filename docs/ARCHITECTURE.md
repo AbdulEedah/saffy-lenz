@@ -18,7 +18,7 @@ Browser (98% Mobile / Desktop)
   ├── Client Interactions    ──REST─▶ /api/bookings, /api/photos, /api/reviews
   └── Admin Studio (/admin)  ──Auth─▶ /api/auth/* + Protected CRUD + Multipart Upload
                                           │
-                                          ├──▶ SQLite (./data/saffy.db via node:sqlite)
+                                          ├──▶ libSQL: Turso in production, ./data/saffy.db locally
                                           └──▶ Media Store (./public/uploads via /api/media/*)
 ```
 
@@ -27,7 +27,7 @@ Browser (98% Mobile / Desktop)
 - **Next.js 16 (App Router) + React 19 + TypeScript**: Hybrid SSR for fast initial paint + image optimization (`avif`/`webp` `srcset`) + unified full-stack API routes.
 - **Tailwind CSS v4 + OKLCH Color System**: Stark darkroom obsidian (`oklch(0.11 0.005 75)`) and archival paper (`oklch(0.96 0.004 80)`) tokens.
 - **Motion (`motion/react`)**: Scroll-linked parallax, 3D perspective deck, interactive plate tilt, curtain reveals, and shared-layout category tabs respecting `prefers-reduced-motion`.
-- **Node 24 Built-in SQLite (`node:sqlite`)**: Zero-compile relational storage with foreign keys, WAL mode, and parameterized queries.
+- **libSQL (`@libsql/client`)**: One async client for Turso in production and a plain SQLite file in development, with parameterized queries and atomic batches. Uploaded photos live in Vercel Blob in production and `public/uploads` locally.
 - **Zod + Jose + Node Crypto (`scrypt`)**: Runtime schema validation, input sanitization, HMAC-SHA256 JWT cookies, and binary magic-byte upload checks.
 
 ## 5. Pros, Cons & Better Alternatives

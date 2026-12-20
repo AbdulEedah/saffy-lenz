@@ -3,8 +3,8 @@ import { apiError, apiSuccess, logServerError } from "@/lib/api-response";
 
 export async function GET() {
   try {
-    const db = getDb();
-    db.prepare("SELECT 1").get();
+    const db = await getDb();
+    await db.get("SELECT 1");
     return apiSuccess({ status: "healthy", timestamp: new Date().toISOString() });
   } catch (error) {
     logServerError("GET /api/health", error);

@@ -1,44 +1,35 @@
-import fs from "node:fs";
-import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { syncAdminUser } from "./admin.ts";
+import { createDb, type Db } from "./db.ts";
 import { runMigrations } from "./schema.ts";
 import { seedIfEmpty } from "./seed.ts";
 
-const globalForDb = globalThis as unknown as {
-  __saffyDb?: DatabaseSync;
-  __saffyInitialized?: boolean;
-};
+const globalForDb = globalThis as unknown as { __saffyDbReady?: Promise<Db> };
 
-function resolveDatabasePath(): string {
-  const configured = process.env.DATABASE_PATH;
-  if (configured && path.isAbsolute(configured)) {
-    return configured;
+async function initialize(): Promise<Db> {
+  const db = createDb();
+  try {
+    await runMigrations(db);
+    await seedIfEmpty(db);
+    const warning = await syncAdminUser(db);
+    if (warning) console.warn(`[saffy] ${warning}`);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
   }
-  const relativeName = (configured ?? "data/saffy.db").replace(/^\.\//, "");
-  return path.resolve(/* turbopackIgnore: true */ process.cwd(), relativeName);
 }
 
-function initializeDatabase(db: DatabaseSync): void {
-  if (globalForDb.__saffyInitialized) return;
-
-  runMigrations(db);
-  seedIfEmpty(db);
-
-  const warning = syncAdminUser(db);
-  if (warning) {
-    console.warn(`[saffy] ${warning}`);
+/** Opens the database once per server instance, applying migrations, starter data and the admin login. */
+export function getDb(): Promise<Db> {
+  if (!globalForDb.__saffyDbReady) {
+    const ready = initialize();
+    // A failed start must not be cached forever: the next request tries again.
+    ready.catch(() => {
+      if (globalForDb.__saffyDbReady === ready) globalForDb.__saffyDbReady = undefined;
+    });
+    globalForDb.__saffyDbReady = ready;
   }
-
-  globalForDb.__saffyInitialized = true;
+  return globalForDb.__saffyDbReady;
 }
 
-export function getDb(): DatabaseSync {
-  if (!globalForDb.__saffyDb) {
-    const dbPath = resolveDatabasePath();
-    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-    globalForDb.__saffyDb = new DatabaseSync(dbPath);
-  }
-  initializeDatabase(globalForDb.__saffyDb);
-  return globalForDb.__saffyDb;
-}
+export type { Db };

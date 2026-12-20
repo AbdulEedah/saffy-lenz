@@ -1,6 +1,6 @@
 import { sqliteToIso } from "@/lib/dates";
 import { getDb } from "@/db";
-import { deleteUploadedImageIfLocal } from "@/lib/storage";
+import { deleteUploadedImage } from "@/lib/storage";
 import type { AspectRatio, Category, CategorySlug, Photo } from "@/types/portfolio";
 
 interface CategoryRow {
@@ -27,9 +27,16 @@ interface PhotoRow {
   aspect_ratio: AspectRatio;
   featured: number;
   sort_order: number;
+  deck_order: number;
   created_at: string;
   updated_at: string;
 }
+
+const PHOTO_COLUMNS = `
+  p.id, p.category_id, c.slug AS category_slug, c.name AS category_name,
+  p.title, p.caption, p.image_url, p.alt_text, p.camera_spec,
+  p.location, p.year, p.aspect_ratio, p.featured, p.sort_order, p.deck_order,
+  p.created_at, p.updated_at`;
 
 function mapCategory(row: CategoryRow): Category {
   return {
@@ -58,21 +65,22 @@ function mapPhoto(row: PhotoRow): Photo {
     aspectRatio: row.aspect_ratio,
     featured: row.featured === 1,
     sortOrder: row.sort_order,
+    deckOrder: row.deck_order,
     createdAt: sqliteToIso(row.created_at),
     updatedAt: sqliteToIso(row.updated_at),
   };
 }
 
-export function listCategories(): Category[] {
-  const db = getDb();
-  const rows = db
-    .prepare("SELECT id, slug, name, tagline, description, sort_order FROM categories ORDER BY sort_order ASC")
-    .all() as unknown as CategoryRow[];
+export async function listCategories(): Promise<Category[]> {
+  const db = await getDb();
+  const rows = await db.all<CategoryRow>(
+    "SELECT id, slug, name, tagline, description, sort_order FROM categories ORDER BY sort_order ASC",
+  );
   return rows.map(mapCategory);
 }
 
-export function listPhotos(filters?: { categorySlug?: CategorySlug; featuredOnly?: boolean }): Photo[] {
-  const db = getDb();
+export async function listPhotos(filters?: { categorySlug?: CategorySlug; featuredOnly?: boolean }): Promise<Photo[]> {
+  const db = await getDb();
   const clauses: string[] = [];
   const params: Array<string | number> = [];
 
@@ -85,41 +93,30 @@ export function listPhotos(filters?: { categorySlug?: CategorySlug; featuredOnly
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-  const sql = `
-    SELECT
-      p.id, p.category_id, c.slug AS category_slug, c.name AS category_name,
-      p.title, p.caption, p.image_url, p.alt_text, p.camera_spec,
-      p.location, p.year, p.aspect_ratio, p.featured, p.sort_order,
-      p.created_at, p.updated_at
+  const rows = await db.all<PhotoRow>(
+    `SELECT ${PHOTO_COLUMNS}
     FROM photos p
     INNER JOIN categories c ON c.id = p.category_id
     ${whereSql}
-    ORDER BY c.sort_order ASC, p.sort_order ASC, p.created_at DESC, p.id DESC
-  `;
-
-  const rows = db.prepare(sql).all(...params) as unknown as PhotoRow[];
+    ORDER BY c.sort_order ASC, p.sort_order ASC, p.created_at DESC, p.id DESC`,
+    params,
+  );
   return rows.map(mapPhoto);
 }
 
-export function getPhotoById(id: number): Photo | null {
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT
-        p.id, p.category_id, c.slug AS category_slug, c.name AS category_name,
-        p.title, p.caption, p.image_url, p.alt_text, p.camera_spec,
-        p.location, p.year, p.aspect_ratio, p.featured, p.sort_order,
-        p.created_at, p.updated_at
-      FROM photos p
-      INNER JOIN categories c ON c.id = p.category_id
-      WHERE p.id = ?`,
-    )
-    .get(id) as unknown as PhotoRow | undefined;
-
+export async function getPhotoById(id: number): Promise<Photo | null> {
+  const db = await getDb();
+  const row = await db.get<PhotoRow>(
+    `SELECT ${PHOTO_COLUMNS}
+    FROM photos p
+    INNER JOIN categories c ON c.id = p.category_id
+    WHERE p.id = ?`,
+    [id],
+  );
   return row ? mapPhoto(row) : null;
 }
 
-export function createPhoto(input: {
+export async function createPhoto(input: {
   categorySlug: CategorySlug;
   title: string;
   caption: string;
@@ -131,23 +128,19 @@ export function createPhoto(input: {
   aspectRatio: AspectRatio;
   featured: boolean;
   sortOrder: number;
-}): Photo {
-  const db = getDb();
-  const cat = db.prepare("SELECT id FROM categories WHERE slug = ?").get(input.categorySlug) as
-    | { id: number }
-    | undefined;
+}): Promise<Photo> {
+  const db = await getDb();
+  const cat = await db.get<{ id: number }>("SELECT id FROM categories WHERE slug = ?", [input.categorySlug]);
   if (!cat) {
     throw new Error(`Unknown category slug: ${input.categorySlug}`);
   }
 
-  const result = db
-    .prepare(
-      `INSERT INTO photos (
-        category_id, title, caption, image_url, alt_text, camera_spec,
-        location, year, aspect_ratio, featured, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
+  const result = await db.run(
+    `INSERT INTO photos (
+      category_id, title, caption, image_url, alt_text, camera_spec,
+      location, year, aspect_ratio, featured, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       cat.id,
       input.title,
       input.caption,
@@ -159,16 +152,17 @@ export function createPhoto(input: {
       input.aspectRatio,
       input.featured ? 1 : 0,
       input.sortOrder,
-    );
+    ],
+  );
 
-  const created = getPhotoById(Number(result.lastInsertRowid));
+  const created = await getPhotoById(result.lastInsertRowid);
   if (!created) {
     throw new Error("Failed to read created photo record.");
   }
   return created;
 }
 
-export function updatePhoto(
+export async function updatePhoto(
   id: number,
   patch: Partial<{
     categorySlug: CategorySlug;
@@ -181,77 +175,63 @@ export function updatePhoto(
     aspectRatio: AspectRatio;
     featured: boolean;
     sortOrder: number;
+    deckOrder: number;
   }>,
-): Photo | null {
-  const db = getDb();
-  const existing = getPhotoById(id);
+): Promise<Photo | null> {
+  const db = await getDb();
+  const existing = await getPhotoById(id);
   if (!existing) return null;
 
   const updates: string[] = [];
   const params: Array<string | number> = [];
+  const set = (column: string, value: string | number) => {
+    updates.push(`${column} = ?`);
+    params.push(value);
+  };
 
   if (patch.categorySlug !== undefined) {
-    const cat = db.prepare("SELECT id FROM categories WHERE slug = ?").get(patch.categorySlug) as
-      | { id: number }
-      | undefined;
+    const cat = await db.get<{ id: number }>("SELECT id FROM categories WHERE slug = ?", [patch.categorySlug]);
     if (!cat) throw new Error(`Unknown category slug: ${patch.categorySlug}`);
-    updates.push("category_id = ?");
-    params.push(cat.id);
+    set("category_id", cat.id);
   }
-  if (patch.title !== undefined) {
-    updates.push("title = ?");
-    params.push(patch.title);
-  }
-  if (patch.caption !== undefined) {
-    updates.push("caption = ?");
-    params.push(patch.caption);
-  }
-  if (patch.altText !== undefined) {
-    updates.push("alt_text = ?");
-    params.push(patch.altText);
-  }
-  if (patch.cameraSpec !== undefined) {
-    updates.push("camera_spec = ?");
-    params.push(patch.cameraSpec);
-  }
-  if (patch.location !== undefined) {
-    updates.push("location = ?");
-    params.push(patch.location);
-  }
-  if (patch.year !== undefined) {
-    updates.push("year = ?");
-    params.push(patch.year);
-  }
-  if (patch.aspectRatio !== undefined) {
-    updates.push("aspect_ratio = ?");
-    params.push(patch.aspectRatio);
-  }
-  if (patch.featured !== undefined) {
-    updates.push("featured = ?");
-    params.push(patch.featured ? 1 : 0);
-  }
-  if (patch.sortOrder !== undefined) {
-    updates.push("sort_order = ?");
-    params.push(patch.sortOrder);
-  }
+  if (patch.title !== undefined) set("title", patch.title);
+  if (patch.caption !== undefined) set("caption", patch.caption);
+  if (patch.altText !== undefined) set("alt_text", patch.altText);
+  if (patch.cameraSpec !== undefined) set("camera_spec", patch.cameraSpec);
+  if (patch.location !== undefined) set("location", patch.location);
+  if (patch.year !== undefined) set("year", patch.year);
+  if (patch.aspectRatio !== undefined) set("aspect_ratio", patch.aspectRatio);
+  if (patch.featured !== undefined) set("featured", patch.featured ? 1 : 0);
+  if (patch.sortOrder !== undefined) set("sort_order", patch.sortOrder);
+  if (patch.deckOrder !== undefined) set("deck_order", patch.deckOrder);
 
   if (updates.length === 0) return existing;
 
   updates.push("updated_at = datetime('now')");
   params.push(id);
 
-  db.prepare(`UPDATE photos SET ${updates.join(", ")} WHERE id = ?`).run(...params);
+  await db.run(`UPDATE photos SET ${updates.join(", ")} WHERE id = ?`, params);
   return getPhotoById(id);
 }
 
-export function deletePhoto(id: number): boolean {
-  const db = getDb();
-  const existing = getPhotoById(id);
+/** Swaps the stored image for a plate and removes the old file. Returns null if the plate is gone. */
+export async function replacePhotoImage(id: number, imageUrl: string): Promise<Photo | null> {
+  const db = await getDb();
+  const existing = await getPhotoById(id);
+  if (!existing) return null;
+  await db.run("UPDATE photos SET image_url = ?, updated_at = datetime('now') WHERE id = ?", [imageUrl, id]);
+  if (existing.imageUrl !== imageUrl) await deleteUploadedImage(existing.imageUrl);
+  return getPhotoById(id);
+}
+
+export async function deletePhoto(id: number): Promise<boolean> {
+  const db = await getDb();
+  const existing = await getPhotoById(id);
   if (!existing) return false;
 
-  const result = db.prepare("DELETE FROM photos WHERE id = ?").run(id);
-  if (Number(result.changes) > 0) {
-    deleteUploadedImageIfLocal(existing.imageUrl);
+  const result = await db.run("DELETE FROM photos WHERE id = ?", [id]);
+  if (result.changes > 0) {
+    await deleteUploadedImage(existing.imageUrl);
     return true;
   }
   return false;

@@ -30,16 +30,16 @@ function mapReview(row: ReviewRow): Review {
   };
 }
 
-export function listReviews(includeUnpublished = false): Review[] {
-  const db = getDb();
+export async function listReviews(includeUnpublished = false): Promise<Review[]> {
+  const db = await getDb();
   const sql = includeUnpublished
     ? "SELECT * FROM reviews ORDER BY sort_order ASC, created_at DESC, id DESC"
     : "SELECT * FROM reviews WHERE published = 1 ORDER BY sort_order ASC, created_at DESC, id DESC";
-  const rows = db.prepare(sql).all() as unknown as ReviewRow[];
+  const rows = await db.all<ReviewRow>(sql);
   return rows.map(mapReview);
 }
 
-export function createReview(input: {
+export async function createReview(input: {
   clientName: string;
   clientRole: string;
   categorySlug: CategorySlug;
@@ -47,15 +47,13 @@ export function createReview(input: {
   rating: number;
   projectTitle: string;
   published: boolean;
-}): Review {
-  const db = getDb();
-  const result = db
-    .prepare(
-      `INSERT INTO reviews (
-        client_name, client_role, category_slug, quote, rating, project_title, published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
+}): Promise<Review> {
+  const db = await getDb();
+  const result = await db.run(
+    `INSERT INTO reviews (
+      client_name, client_role, category_slug, quote, rating, project_title, published
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
       input.clientName,
       input.clientRole,
       input.categorySlug,
@@ -63,15 +61,15 @@ export function createReview(input: {
       input.rating,
       input.projectTitle,
       input.published ? 1 : 0,
-    );
+    ],
+  );
 
-  const row = db
-    .prepare("SELECT * FROM reviews WHERE id = ?")
-    .get(Number(result.lastInsertRowid)) as unknown as ReviewRow;
+  const row = await db.get<ReviewRow>("SELECT * FROM reviews WHERE id = ?", [result.lastInsertRowid]);
+  if (!row) throw new Error("Failed to read created review.");
   return mapReview(row);
 }
 
-export function updateReview(
+export async function updateReview(
   id: number,
   patch: Partial<{
     published: boolean;
@@ -83,8 +81,8 @@ export function updateReview(
     rating: number;
     projectTitle: string;
   }>,
-): Review | null {
-  const db = getDb();
+): Promise<Review | null> {
+  const db = await getDb();
   const updates: string[] = [];
   const params: Array<string | number> = [];
 
@@ -124,15 +122,15 @@ export function updateReview(
   if (updates.length === 0) return null;
   params.push(id);
 
-  const result = db.prepare(`UPDATE reviews SET ${updates.join(", ")} WHERE id = ?`).run(...params);
-  if (Number(result.changes) === 0) return null;
+  const result = await db.run(`UPDATE reviews SET ${updates.join(", ")} WHERE id = ?`, params);
+  if (result.changes === 0) return null;
 
-  const row = db.prepare("SELECT * FROM reviews WHERE id = ?").get(id) as unknown as ReviewRow | undefined;
+  const row = await db.get<ReviewRow>("SELECT * FROM reviews WHERE id = ?", [id]);
   return row ? mapReview(row) : null;
 }
 
-export function deleteReview(id: number): boolean {
-  const db = getDb();
-  const result = db.prepare("DELETE FROM reviews WHERE id = ?").run(id);
-  return Number(result.changes) > 0;
+export async function deleteReview(id: number): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.run("DELETE FROM reviews WHERE id = ?", [id]);
+  return result.changes > 0;
 }

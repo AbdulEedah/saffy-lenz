@@ -1,13 +1,13 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { Db } from "./db.ts";
 
 /**
- * Versioned migrations tracked with `PRAGMA user_version`.
+ * Versioned migrations tracked in the `schema_migrations` table.
  * Append new entries; never edit a released one.
  * Keep this file free of path aliases and non-erasable TS syntax: `node src/db/migrate.mjs` imports it directly.
  */
 interface Migration {
   version: number;
-  /** Table rebuilds need foreign keys off, which SQLite only honours outside a transaction. */
+  /** Table rebuilds need foreign keys off, which SQLite only honours outside a transaction (local files only). */
   foreignKeysOff?: boolean;
   sql: string;
 }
@@ -148,43 +148,87 @@ ALTER TABLE bookings_new RENAME TO bookings;
 CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings(status, created_at DESC);
 `,
   },
+  {
+    // Editable live-site copy (overrides defaults in src/config/content.ts) and an explicit order for
+    // the Darkroom Deck so it can be rearranged without disturbing the gallery order.
+    version: 3,
+    sql: `
+CREATE TABLE IF NOT EXISTS site_content (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+ALTER TABLE photos ADD COLUMN deck_order INTEGER NOT NULL DEFAULT 0;
+`,
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
-/** Applies pending migrations, each in its own transaction. Returns the resulting schema version. */
-export function runMigrations(db: DatabaseSync): number {
-  db.exec("PRAGMA journal_mode = WAL;");
-  db.exec("PRAGMA busy_timeout = 5000;");
-  db.exec("PRAGMA foreign_keys = ON;");
+/** Migration SQL is hand-written, one statement per `;`, with no semicolons inside string literals. */
+function splitStatements(sql: string): string[] {
+  return sql
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
 
-  const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+async function currentVersion(db: Db): Promise<number> {
+  const row = await db.get<{ v: number | null }>("SELECT MAX(version) AS v FROM schema_migrations");
+  return row?.v ?? 0;
+}
+
+/** Applies pending migrations, each as one atomic batch. Returns the resulting schema version. */
+export async function runMigrations(db: Db): Promise<number> {
+  await db.run(
+    "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))",
+  );
+
+  let current = await currentVersion(db);
+  if (current === 0) {
+    // Databases created before this table existed tracked their version in PRAGMA user_version.
+    let legacy = 0;
+    try {
+      legacy = (await db.get<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
+    } catch {
+      legacy = 0;
+    }
+    if (legacy > 0) {
+      for (let v = 1; v <= legacy; v++) {
+        await db.run("INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", [v]);
+      }
+      current = legacy;
+    }
+  }
 
   for (const migration of MIGRATIONS) {
     if (migration.version <= current) continue;
 
-    if (migration.foreignKeysOff) db.exec("PRAGMA foreign_keys = OFF;");
-    try {
-      db.exec("BEGIN IMMEDIATE;");
+    if (migration.foreignKeysOff) {
       try {
-        // Another process may have applied this while we waited for the write lock.
-        const live = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
-        if (live < migration.version) {
-          db.exec(migration.sql);
-          const violations = db.prepare("PRAGMA foreign_key_check").all();
-          if (violations.length > 0) {
-            throw new Error(`Migration ${migration.version} left foreign key violations.`);
-          }
-          db.exec(`PRAGMA user_version = ${migration.version};`);
-        }
-        db.exec("COMMIT;");
-      } catch (error) {
-        db.exec("ROLLBACK;");
-        throw error;
+        await db.run("PRAGMA foreign_keys = OFF");
+      } catch {
+        // Remote databases ignore connection pragmas; a fresh database has nothing to violate anyway.
       }
-    } finally {
-      if (migration.foreignKeysOff) db.exec("PRAGMA foreign_keys = ON;");
     }
+    try {
+      await db.batch([
+        ...splitStatements(migration.sql).map((sql) => ({ sql })),
+        { sql: "INSERT OR IGNORE INTO schema_migrations (version) VALUES (?)", args: [migration.version] },
+      ]);
+    } catch (error) {
+      // Another instance may have applied it while we were starting up.
+      if ((await currentVersion(db)) < migration.version) throw error;
+    } finally {
+      if (migration.foreignKeysOff) {
+        try {
+          await db.run("PRAGMA foreign_keys = ON");
+        } catch {
+          // see above
+        }
+      }
+    }
+    current = migration.version;
   }
 
   return LATEST_SCHEMA_VERSION;

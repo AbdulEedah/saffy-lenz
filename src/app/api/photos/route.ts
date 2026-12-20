@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { apiError, apiSuccess, logServerError } from "@/lib/api-response";
 import { withAdmin } from "@/lib/route-helpers";
-import { MAX_IMAGE_BYTES, deleteUploadedImageIfLocal, saveUploadedImage } from "@/lib/storage";
+import { MAX_IMAGE_BYTES, deleteUploadedImage, saveUploadedImage } from "@/lib/storage";
 import { categorySlugSchema, createPhotoSchema } from "@/lib/validation";
 import { createPhoto, listCategories, listPhotos } from "@/services/photo.service";
 
@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
       categorySlug = parsed.data;
     }
 
-    const categories = listCategories();
-    const photos = listPhotos({
+    const categories = await listCategories();
+    const photos = await listPhotos({
       categorySlug,
       featuredOnly: featuredParam === "true",
     });
@@ -84,11 +84,11 @@ export const POST = withAdmin("POST /api/photos", "Unable to upload photograph."
   }
 
   try {
-    const photo = createPhoto({ ...parsed.data, imageUrl: uploaded.imageUrl });
+    const photo = await createPhoto({ ...parsed.data, imageUrl: uploaded.imageUrl });
     return apiSuccess({ photo }, 201);
   } catch (error) {
     // Do not leave an orphaned file behind when the database insert fails.
-    deleteUploadedImageIfLocal(uploaded.imageUrl);
+    await deleteUploadedImage(uploaded.imageUrl);
     throw error;
   }
 });

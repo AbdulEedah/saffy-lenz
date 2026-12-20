@@ -34,16 +34,16 @@ function mapBooking(row: BookingRow): Booking {
   };
 }
 
-export function listBookings(status?: BookingStatus): Booking[] {
-  const db = getDb();
+export async function listBookings(status?: BookingStatus): Promise<Booking[]> {
+  const db = await getDb();
   const sql = status
     ? "SELECT * FROM bookings WHERE status = ? ORDER BY created_at DESC, id DESC"
     : "SELECT * FROM bookings ORDER BY created_at DESC, id DESC";
-  const rows = (status ? db.prepare(sql).all(status) : db.prepare(sql).all()) as unknown as BookingRow[];
+  const rows = await db.all<BookingRow>(sql, status ? [status] : []);
   return rows.map(mapBooking);
 }
 
-export function createBooking(input: {
+export async function createBooking(input: {
   clientName: string;
   clientEmail: string;
   clientPhone: string;
@@ -52,16 +52,14 @@ export function createBooking(input: {
   location: string;
   budgetTier: string;
   message: string;
-}): Booking {
-  const db = getDb();
-  const result = db
-    .prepare(
-      `INSERT INTO bookings (
-        client_name, client_email, client_phone, category_slug,
-        preferred_date, location, budget_tier, message
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
+}): Promise<Booking> {
+  const db = await getDb();
+  const result = await db.run(
+    `INSERT INTO bookings (
+      client_name, client_email, client_phone, category_slug,
+      preferred_date, location, budget_tier, message
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       input.clientName,
       input.clientEmail,
       input.clientPhone,
@@ -70,27 +68,25 @@ export function createBooking(input: {
       input.location,
       input.budgetTier,
       input.message,
-    );
+    ],
+  );
 
-  const row = db
-    .prepare("SELECT * FROM bookings WHERE id = ?")
-    .get(Number(result.lastInsertRowid)) as unknown as BookingRow;
+  const row = await db.get<BookingRow>("SELECT * FROM bookings WHERE id = ?", [result.lastInsertRowid]);
+  if (!row) throw new Error("Failed to read created booking.");
   return mapBooking(row);
 }
 
-export function updateBookingStatus(id: number, status: BookingStatus): Booking | null {
-  const db = getDb();
-  const result = db
-    .prepare("UPDATE bookings SET status = ?, updated_at = datetime('now') WHERE id = ?")
-    .run(status, id);
-  if (Number(result.changes) === 0) return null;
+export async function updateBookingStatus(id: number, status: BookingStatus): Promise<Booking | null> {
+  const db = await getDb();
+  const result = await db.run("UPDATE bookings SET status = ?, updated_at = datetime('now') WHERE id = ?", [status, id]);
+  if (result.changes === 0) return null;
 
-  const row = db.prepare("SELECT * FROM bookings WHERE id = ?").get(id) as unknown as BookingRow | undefined;
+  const row = await db.get<BookingRow>("SELECT * FROM bookings WHERE id = ?", [id]);
   return row ? mapBooking(row) : null;
 }
 
-export function deleteBooking(id: number): boolean {
-  const db = getDb();
-  const result = db.prepare("DELETE FROM bookings WHERE id = ?").run(id);
-  return Number(result.changes) > 0;
+export async function deleteBooking(id: number): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.run("DELETE FROM bookings WHERE id = ?", [id]);
+  return result.changes > 0;
 }

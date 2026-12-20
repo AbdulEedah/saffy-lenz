@@ -52,6 +52,26 @@ body {
   opacity: 0.04;
 }
 
+/* Film-edge perforations that roll upward; used by the opening sequence */
+.film-perf {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 14px,
+    var(--ink-light-muted) 14px 30px,
+    transparent 30px 44px
+  );
+  background-size: 10px 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  mask-image: linear-gradient(to bottom, transparent, black 12%, black 88%, transparent);
+  animation: film-roll 1.1s linear infinite;
+}
+
+@keyframes film-roll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-22px); }
+}
+
 /* Accessible focus rings */
 :focus-visible {
   outline: 2px solid currentColor;
@@ -61,5 +81,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .film-perf {
+    animation: none;
   }
 }

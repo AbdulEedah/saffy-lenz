@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, type PointerEvent, type ReactNode } from "react";
 import {
   MotionConfig,
   motion,
@@ -49,18 +49,25 @@ export function KineticLine({
   children,
   delay = 0,
   className = "",
+  play,
 }: {
   children: ReactNode;
   delay?: number;
   className?: string;
+  /** When provided, the line is driven by this flag instead of by scrolling into view. */
+  play?: boolean;
 }) {
+  const trigger =
+    play === undefined
+      ? { whileInView: { y: "0%", opacity: 1 }, viewport: { once: true, amount: 0.25 } }
+      : { animate: play ? { y: "0%", opacity: 1 } : { y: "108%", opacity: 0.2 } };
+
   return (
     <span className={`block overflow-hidden ${className}`}>
       <motion.span
         className="block"
         initial={{ y: "108%", opacity: 0.2 }}
-        whileInView={{ y: "0%", opacity: 1 }}
-        viewport={{ once: true, amount: 0.25 }}
+        {...trigger}
         transition={{ duration: 0.95, delay, ease: EASE_OUT_EXPO }}
       >
         {children}

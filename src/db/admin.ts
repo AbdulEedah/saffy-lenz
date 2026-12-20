@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { Db } from "./db.ts";
 import { MIN_ADMIN_PASSWORD_LENGTH, hashPasswordSync, verifyPasswordSync } from "../lib/password.ts";
 
 /**
@@ -7,13 +7,13 @@ import { MIN_ADMIN_PASSWORD_LENGTH, hashPasswordSync, verifyPasswordSync } from 
  * - Admin exists and the env values differ: update them, which also revokes old sessions.
  * Returns a human-readable warning when nothing could be done, otherwise null.
  */
-export function syncAdminUser(db: DatabaseSync): string | null {
+export async function syncAdminUser(db: Db): Promise<string | null> {
   const email = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD ?? "";
 
-  const existing = db.prepare("SELECT id, email, password_hash FROM admin_users ORDER BY id LIMIT 1").get() as
-    | { id: number; email: string; password_hash: string }
-    | undefined;
+  const existing = await db.get<{ id: number; email: string; password_hash: string }>(
+    "SELECT id, email, password_hash FROM admin_users ORDER BY id LIMIT 1",
+  );
 
   if (!email || !password) {
     return existing
@@ -25,20 +25,20 @@ export function syncAdminUser(db: DatabaseSync): string | null {
   }
 
   if (!existing) {
-    db.prepare("INSERT INTO admin_users (email, password_hash, role) VALUES (?, ?, 'admin')").run(
+    await db.run("INSERT INTO admin_users (email, password_hash, role) VALUES (?, ?, 'admin')", [
       email,
       hashPasswordSync(password),
-    );
+    ]);
     return null;
   }
 
   const passwordMatches = verifyPasswordSync(password, existing.password_hash);
   if (existing.email !== email || !passwordMatches) {
-    db.prepare("UPDATE admin_users SET email = ?, password_hash = ? WHERE id = ?").run(
+    await db.run("UPDATE admin_users SET email = ?, password_hash = ? WHERE id = ?", [
       email,
       passwordMatches ? existing.password_hash : hashPasswordSync(password),
       existing.id,
-    );
+    ]);
   }
   return null;
 }
