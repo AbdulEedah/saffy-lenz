@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion, useScroll, useTransform, type PanInfo } from "motion/react";
 import { ArrowLeft, ArrowRight, Expand } from "lucide-react";
 import { EASE_OUT_EXPO, KineticLine } from "@/components/motion/MotionPrimitives";
+import { haptic } from "@/lib/haptics";
 import type { Photo } from "@/types/portfolio";
 
 export function PerspectiveDeck3D({
@@ -31,8 +32,14 @@ export function PerspectiveDeck3D({
   const safeIndex = ((activeIndex % deckPhotos.length) + deckPhotos.length) % deckPhotos.length;
   const activePhoto = deckPhotos[safeIndex];
 
-  const goNext = () => setActiveIndex((prev) => (prev + 1) % deckPhotos.length);
-  const goPrev = () => setActiveIndex((prev) => (prev - 1 + deckPhotos.length) % deckPhotos.length);
+  const goNext = () => {
+    haptic(9);
+    setActiveIndex((prev) => (prev + 1) % deckPhotos.length);
+  };
+  const goPrev = () => {
+    haptic(9);
+    setActiveIndex((prev) => (prev - 1 + deckPhotos.length) % deckPhotos.length);
+  };
 
   const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (info.offset.x < -45 || info.velocity.x < -300) {

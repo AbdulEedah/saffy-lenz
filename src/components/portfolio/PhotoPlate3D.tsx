@@ -29,13 +29,14 @@ export function PhotoPlate3D({
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, sheenX: 50, sheenY: 50 });
 
   const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType !== "mouse") return;
+    // Mouse tilts on hover; touch tilts while a finger is pressed (scroll cancels it cleanly).
+    if (e.pointerType !== "mouse" && e.buttons === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
     setTilt({
-      rotateX: (0.5 - py) * 7,
-      rotateY: (px - 0.5) * 7,
+      rotateX: (0.5 - py) * (e.pointerType === "mouse" ? 7 : 11),
+      rotateY: (px - 0.5) * (e.pointerType === "mouse" ? 7 : 11),
       sheenX: px * 100,
       sheenY: py * 100,
     });
@@ -59,7 +60,10 @@ export function PhotoPlate3D({
       <motion.button
         type="button"
         onClick={() => onInspect(photo)}
+        onPointerDown={handlePointerMove}
         onPointerMove={handlePointerMove}
+        onPointerUp={resetTilt}
+        onPointerCancel={resetTilt}
         onPointerLeave={resetTilt}
         animate={{
           rotateX: tilt.rotateX,
@@ -81,7 +85,7 @@ export function PhotoPlate3D({
           {/* Dynamic pointer light sheen */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-active:opacity-100"
             style={{
               background: `radial-gradient(circle at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(255,255,255,0.14), transparent 55%)`,
             }}

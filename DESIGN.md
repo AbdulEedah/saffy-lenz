@@ -48,4 +48,12 @@ No pure `#000000` or `#ffffff`. Every neutral carries subtle warm-silver tint (`
   3. 3D interactive tilt & sheen on featured plates + swipeable mobile deck.
   4. Clip-path silver-gelatin darkroom reveal on gallery entries.
   5. Full-screen tactile Lightbox with smooth scale transition, keyboard/swipe controls, and EXIF/story drawer.
-- **Accessibility**: All motion honors `prefers-reduced-motion: reduce` via MotionConfig and CSS media queries.
+- **Cinematic layer (the whole site is a camera)** — `src/components/cinema/`:
+  6. **Exposure intro**: once per session, a film-roll counter races to 100 between rolling perforations, the wordmark develops, the shutter *clicks* (one soft flash + haptic) and two blades part to reveal the hero, whose choreography waits for that moment (`IntroContext`). Tap skips it.
+  7. **Descent**: a pinned ~3.4-screen scroll dive; frames rush out of the dark toward the lens in 3D while the headline swells past the camera. A finger or cursor steers the vanishing point.
+  8. **Viewfinder HUD**: corner brackets, a live `f/` and ISO readout driven by scroll, an autofocus crosshair, and a chapter title card with a faint exposure blink and haptic tick whenever a new chapter crosses the centre line.
+  9. **Iris**: the paper chapters open as a rising dome (clip-path) like a lamp switching on.
+  10. **Touch**: tap ripples with haptics, press-to-tilt on plates, a "safelight" that follows a finger on the lead plate, sliding active-chapter pill in the thumb dock.
+  - Scroll-linked transforms with partial ranges use `useScrollMap` (the JS path of `useTransform`), because array-form maps can be handed to a native ScrollTimeline and mis-mapped.
+  - Flashes are single, low-amplitude (≤ 0.07 on chapter change, one 0.42 at the intro click) so nothing strobes.
+- **Accessibility**: All motion honors `prefers-reduced-motion: reduce` via MotionConfig and CSS media queries. For reduced-motion users the intro, descent, iris, HUD blink, tap ripples and safelight are skipped entirely.

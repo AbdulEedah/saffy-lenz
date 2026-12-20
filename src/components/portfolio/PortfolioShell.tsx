@@ -1,6 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { DescentTunnel } from "@/components/cinema/DescentTunnel";
+import { ExposureIntro } from "@/components/cinema/ExposureIntro";
+import { IntroProvider } from "@/components/cinema/IntroContext";
+import { IrisReveal } from "@/components/cinema/IrisReveal";
+import { TapShutter } from "@/components/cinema/TapShutter";
+import { ViewfinderHUD } from "@/components/cinema/ViewfinderHUD";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { MobileThumbNav } from "@/components/layout/MobileThumbNav";
@@ -43,9 +49,13 @@ export function PortfolioShell({
   };
 
   return (
+    <IntroProvider>
     <div className="relative min-h-screen">
+      <ExposureIntro />
       <ScrollProgressRule />
       <FilmGrainOverlay />
+      <ViewfinderHUD />
+      <TapShutter />
 
       <Header
         onSelectCategory={(cat) => {
@@ -71,23 +81,28 @@ export function PortfolioShell({
           ]}
         />
 
+        <DescentTunnel photos={deckPhotos} />
+
         <PerspectiveDeck3D photos={deckPhotos} onInspectPhoto={setLightboxPhoto} />
 
-        <CategoryGallery
-          categories={categories}
-          photos={photos}
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-          onInspectPhoto={setLightboxPhoto}
-          onBookCategory={handleBookCategory}
-        />
+        {/* Dark-to-paper: the series opens like a lens as it rises into view */}
+        <IrisReveal>
+          <CategoryGallery
+            categories={categories}
+            photos={photos}
+            activeFilter={activeFilter}
+            onFilterChange={setActiveFilter}
+            onInspectPhoto={setLightboxPhoto}
+            onBookCategory={handleBookCategory}
+          />
 
-        <ReviewsSection reviews={reviews} />
+          <ReviewsSection reviews={reviews} />
 
-        <BookingSection
-          categorySlug={bookingCategory}
-          onCategoryChange={setBookingCategory}
-        />
+          <BookingSection
+            categorySlug={bookingCategory}
+            onCategoryChange={setBookingCategory}
+          />
+        </IrisReveal>
       </main>
 
       <Footer />
@@ -101,5 +116,6 @@ export function PortfolioShell({
         onBookCategory={handleBookCategory}
       />
     </div>
+    </IntroProvider>
   );
 }
