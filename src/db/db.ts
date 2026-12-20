@@ -28,6 +28,12 @@ export function resolveDbTarget(cwd: string = process.cwd()): { url: string; aut
   if (remoteUrl) {
     return { url: remoteUrl, authToken: process.env.TURSO_AUTH_TOKEN?.trim() || undefined, remote: true };
   }
+  if (process.env.VERCEL) {
+    // Vercel's filesystem is read-only, so a local SQLite file can never work there.
+    const error = new Error("TURSO_DATABASE_URL is not set for this deployment. Add it (and TURSO_AUTH_TOKEN) in Vercel -> Settings -> Environment Variables, then redeploy.");
+    (error as Error & { isConfig?: boolean }).isConfig = true;
+    throw error;
+  }
   const configured = process.env.DATABASE_PATH;
   const file = configured && path.isAbsolute(configured) ? configured : path.resolve(cwd, (configured ?? "data/saffy.db").replace(/^\.\//, ""));
   fs.mkdirSync(path.dirname(file), { recursive: true });

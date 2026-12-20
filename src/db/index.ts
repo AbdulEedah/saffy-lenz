@@ -5,16 +5,25 @@ import { seedIfEmpty } from "./seed.ts";
 
 const globalForDb = globalThis as unknown as { __saffyDbReady?: Promise<Db> };
 
+/** Startup steps, so a failure can say which one broke (see /api/health). */
+export type InitStage = "connect" | "migrate" | "seed" | "admin";
+
 async function initialize(): Promise<Db> {
-  const db = createDb();
+  let stage: InitStage = "connect";
+  let db: Db | undefined;
   try {
+    db = createDb();
+    stage = "migrate";
     await runMigrations(db);
+    stage = "seed";
     await seedIfEmpty(db);
+    stage = "admin";
     const warning = await syncAdminUser(db);
     if (warning) console.warn(`[saffy] ${warning}`);
     return db;
   } catch (error) {
-    db.close();
+    db?.close();
+    if (error instanceof Error) (error as Error & { stage?: InitStage }).stage = stage;
     throw error;
   }
 }
