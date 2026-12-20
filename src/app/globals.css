@@ -19,6 +19,7 @@
 }
 
 html {
+  overflow-x: clip;
   scroll-behavior: smooth;
   background-color: var(--bg-obsidian);
   color: var(--ink-light);
