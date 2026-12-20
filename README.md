@@ -33,7 +33,7 @@ High-fashion, mobile-first monochrome photography portfolio featuring **Portrait
    The database automatically runs migrations and seeds initial Portrait, Wedding, Editorial plates, Reviews, and the Admin Studio user on boot. You can also run migrations manually:
 
    ```bash
-   npm run db:migrate   # applies versioned schema migrations (PRAGMA user_version)
+   npm run db:migrate   # applies versioned schema migrations (tracked in schema_migrations)
    npm run test         # unit tests (auth, rate limiting, validation, upload sanitizing)
    npm run dev
    ```
@@ -55,7 +55,7 @@ High-fashion, mobile-first monochrome photography portfolio featuring **Portrait
 - `src/components/admin/` — Protected Admin Studio login and plate/booking/review management dashboard
 - `src/components/motion/` — Exponential ease-out motion primitives (`MotionConfig`, `ShutterReveal`, `KineticLine`)
 - `src/components/layout/` — Header, mobile thumb dock, and footer
-- `src/db/` — SQLite versioned migrations (`schema.ts`), admin sync (`admin.ts`), connection singleton (`index.ts`), and seed data
+- `src/db/` — libSQL client wrapper (`db.ts`), versioned migrations (`schema.ts`), admin sync (`admin.ts`), connection singleton (`index.ts`), and seed data
 - `src/services/` — Parameterized database data-access services (`photo`, `booking`, `review`)
 - `src/lib/` — Password hashing & JWT cookies (`auth.ts`), Zod schemas & sanitization (`validation.ts`), binary upload validation (`storage.ts`), JSON response envelopes (`api-response.ts`)
 - `src/config/` — Site branding constants and category definitions
@@ -70,4 +70,15 @@ High-fashion, mobile-first monochrome photography portfolio featuring **Portrait
 ## Deployment Guide
 
 - **Self-hosted / VPS / Docker (Node 24+)**: Persists SQLite (`./data/saffy.db`) and uploaded media (`./public/uploads`) on a mounted volume. Run `npm run build && npm run start`.
-- **Serverless (Vercel / Cloudflare)**: Swap `src/db/index.ts` to Turso (`@libsql/client`) or Neon Postgres, and swap `src/lib/storage.ts` to Cloudflare R2 / S3 / Vercel Blob (no UI or API contract changes required).
+- **Vercel**: the database is Turso (libSQL) and uploaded photos go to Vercel Blob; both are already wired in. Set these in *Project Settings -> Environment Variables*, then redeploy:
+
+  | Variable | Value |
+  | --- | --- |
+  | `TURSO_DATABASE_URL` | `libsql://...` from `turso db show <name> --url` |
+  | `TURSO_AUTH_TOKEN` | from `turso db tokens create <name>` |
+  | `BLOB_READ_WRITE_TOKEN` | added automatically when you create a Blob store under the project's *Storage* tab |
+  | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
+  | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the studio login (password 12+ characters) |
+  | `NEXT_PUBLIC_SITE_URL` | your live address, e.g. `https://your-site.vercel.app` |
+
+  Migrations, starter content and the admin login are created automatically on the first request. Without `TURSO_DATABASE_URL` the app uses the local SQLite file, so `npm run dev` keeps working unchanged. Note the login rate limiter is held in memory, so on serverless it applies per instance rather than globally.

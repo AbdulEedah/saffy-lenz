@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
       status = parsed.data;
     }
 
-    const bookings = listBookings(status);
+    const bookings = await listBookings(status);
     return apiSuccess({ bookings });
   } catch (error) {
     logServerError("GET /api/bookings", error);
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const booking = createBooking(input);
+    const booking = await createBooking(input);
     notifyNewBooking(booking);
 
     return apiSuccess(

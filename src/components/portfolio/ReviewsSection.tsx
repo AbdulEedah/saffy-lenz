@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useContent } from "@/components/content/ContentProvider";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import { EASE_OUT_EXPO, KineticLine } from "@/components/motion/MotionPrimitives";
 import type { Review } from "@/types/portfolio";
 
 export function ReviewsSection({ reviews }: { reviews: Review[] }) {
+  const t = useContent();
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (reviews.length === 0) return null;
@@ -29,7 +31,7 @@ export function ReviewsSection({ reviews }: { reviews: Review[] }) {
               Archive 04 · Client Words
             </p>
             <h2 className="mt-3 font-display text-[clamp(2rem,7vw,4.25rem)] leading-[0.95] tracking-tight">
-              <KineticLine>REVIEW & TRUST</KineticLine>
+              <KineticLine>{t("reviews.title")}</KineticLine>
             </h2>
           </div>
 

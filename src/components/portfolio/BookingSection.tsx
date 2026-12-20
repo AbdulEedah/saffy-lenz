@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { Check, Loader2, Send } from "lucide-react";
 import { EASE_OUT_EXPO, KineticLine } from "@/components/motion/MotionPrimitives";
-import { BUDGET_TIERS, CATEGORY_META, SITE_CONFIG } from "@/config/site";
+import { BUDGET_TIERS, CATEGORY_META } from "@/config/site";
+import { useContent } from "@/components/content/ContentProvider";
 import type { CategorySlug } from "@/types/portfolio";
 
 interface FormErrors {
@@ -21,6 +22,7 @@ export function BookingSection({
   categorySlug: CategorySlug;
   onCategoryChange: (next: CategorySlug) => void;
 }) {
+  const t = useContent();
   const [clientName, setClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [clientPhone, setClientPhone] = useState("");
@@ -99,14 +101,14 @@ export function BookingSection({
               Archive 05 · Commissions
             </p>
             <h2 className="mt-3 font-display text-[clamp(2.2rem,8vw,4.5rem)] leading-[0.94] tracking-tight">
-              <KineticLine>BOOK THE</KineticLine>
+              <KineticLine>{t("booking.line1")}</KineticLine>
               <KineticLine delay={0.08} className="italic font-normal text-[var(--ink-light-muted)]">
-                ATELIER.
+                {t("booking.line2")}
               </KineticLine>
             </h2>
 
             <p className="mt-6 max-w-md text-sm leading-relaxed text-[var(--ink-light-muted)]">
-              Accepting select Portrait sittings, Wedding monographs, and Editorial commissions for 2026 and 2027. Direct response within 24 hours.
+              {t("booking.intro")}
             </p>
 
             <div className="mt-10 space-y-4 border-t border-[var(--line-dark)] pt-6 text-xs">
@@ -114,13 +116,13 @@ export function BookingSection({
                 <p className="uppercase tracking-[0.2em] text-[var(--ink-light-muted)]">
                   Studio Bases
                 </p>
-                <p className="mt-1 text-sm text-[var(--ink-light)]">{SITE_CONFIG.location}</p>
+                <p className="mt-1 text-sm text-[var(--ink-light)]">{t("contact.location")}</p>
               </div>
               <div>
                 <p className="uppercase tracking-[0.2em] text-[var(--ink-light-muted)]">
                   Direct Desk
                 </p>
-                <p className="mt-1 text-sm text-[var(--ink-light)]">{SITE_CONFIG.email}</p>
+                <p className="mt-1 text-sm text-[var(--ink-light)]">{t("contact.email")}</p>
               </div>
             </div>
           </div>

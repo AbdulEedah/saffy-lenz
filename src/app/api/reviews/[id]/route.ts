@@ -23,7 +23,7 @@ export const PATCH = withAdmin<Params>(
       );
     }
 
-    const review = updateReview(id, parsed.data);
+    const review = await updateReview(id, parsed.data);
     if (!review) return apiError("NOT_FOUND", "Review not found.", 404);
     return apiSuccess({ review });
   },
@@ -36,7 +36,7 @@ export const DELETE = withAdmin<Params>(
     const id = parseId(params.id);
     if (!id) return apiError("INVALID_ID", "Invalid review id.", 400);
 
-    if (!deleteReview(id)) return apiError("NOT_FOUND", "Review not found.", 404);
+    if (!(await deleteReview(id))) return apiError("NOT_FOUND", "Review not found.", 404);
     return apiSuccess({ deletedId: id });
   },
 );

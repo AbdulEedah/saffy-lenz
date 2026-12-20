@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { del, put } from "@vercel/blob";
 import sharp from "sharp";
 
 const UPLOAD_DIR = path.resolve(/* turbopackIgnore: true */ process.cwd(), "public", "uploads");
@@ -115,8 +116,22 @@ export async function saveUploadedImage(file: File): Promise<{ imageUrl: string;
     throw new Error("That file could not be read as a valid image.");
   }
 
-  const dir = getUploadDirectory();
   const safeName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${type.ext}`;
+
+  // Production (Vercel) keeps files in Blob storage; local development writes to public/uploads.
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(`plates/${safeName}`, clean, {
+      access: "public",
+      contentType: type.mime,
+      addRandomSuffix: false,
+    });
+    return { imageUrl: blob.url, filename: safeName };
+  }
+  if (process.env.VERCEL) {
+    throw new Error("Image storage is not set up. Connect a Vercel Blob store to this project (BLOB_READ_WRITE_TOKEN).");
+  }
+
+  const dir = getUploadDirectory();
   await fs.promises.writeFile(path.join(dir, safeName), clean, { flag: "wx" });
 
   return {
@@ -125,12 +140,23 @@ export async function saveUploadedImage(file: File): Promise<{ imageUrl: string;
   };
 }
 
-export function deleteUploadedImageIfLocal(imageUrl: string): void {
-  if (!imageUrl.startsWith("/api/media/")) return;
-  const filename = path.basename(imageUrl);
-  if (!/^[a-zA-Z0-9._-]+$/.test(filename)) return;
-  const target = path.join(getUploadDirectory(), filename);
-  fs.rmSync(target, { force: true });
+/** Removes an uploaded picture (local file or Blob). Built-in seed pictures and unknown URLs are left alone. */
+export async function deleteUploadedImage(imageUrl: string): Promise<void> {
+  if (imageUrl.startsWith("/api/media/")) {
+    const filename = path.basename(imageUrl);
+    if (!/^[a-zA-Z0-9._-]+$/.test(filename)) return;
+    fs.rmSync(path.join(getUploadDirectory(), filename), { force: true });
+    return;
+  }
+
+  if (process.env.BLOB_READ_WRITE_TOKEN && /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(imageUrl)) {
+    try {
+      await del(imageUrl);
+    } catch (error) {
+      // The plate is already updated; an orphaned file is harmless.
+      console.error("[saffy] Could not delete blob", error);
+    }
+  }
 }
 
 export function resolveUploadedFile(

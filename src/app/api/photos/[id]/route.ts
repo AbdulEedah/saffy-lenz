@@ -23,7 +23,7 @@ export const PATCH = withAdmin<Params>(
       );
     }
 
-    const updated = updatePhoto(id, parsed.data);
+    const updated = await updatePhoto(id, parsed.data);
     if (!updated) return apiError("NOT_FOUND", "Photograph not found.", 404);
     return apiSuccess({ photo: updated });
   },
@@ -36,7 +36,7 @@ export const DELETE = withAdmin<Params>(
     const id = parseId(params.id);
     if (!id) return apiError("INVALID_ID", "Invalid photo id.", 400);
 
-    if (!deletePhoto(id)) return apiError("NOT_FOUND", "Photograph not found.", 404);
+    if (!(await deletePhoto(id))) return apiError("NOT_FOUND", "Photograph not found.", 404);
     return apiSuccess({ deletedId: id });
   },
 );

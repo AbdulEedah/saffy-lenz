@@ -28,6 +28,8 @@ export interface Photo {
   aspectRatio: AspectRatio;
   featured: boolean;
   sortOrder: number;
+  /** Position in the Darkroom Deck (lower comes first). Only used for featured plates. */
+  deckOrder: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -7,9 +7,9 @@ import { useIntro } from "@/components/cinema/IntroContext";
 import { haptic } from "@/lib/haptics";
 
 const THUMB_ITEMS: Array<{ label: string; href: string; chapters: ChapterId[] }> = [
-  { label: "Stage", href: "#stage-3d", chapters: ["descent", "stage-3d"] },
+  { label: "Stage", href: "#stage-3d", chapters: ["descent", "stage-3d", "manifesto"] },
   { label: "Gallery", href: "#gallery", chapters: ["gallery"] },
-  { label: "Review", href: "#reviews", chapters: ["reviews"] },
+  { label: "Review", href: "#reviews", chapters: ["reviews", "studio"] },
   { label: "Book", href: "#booking", chapters: ["booking"] },
 ];
 

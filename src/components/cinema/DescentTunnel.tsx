@@ -2,6 +2,7 @@
 
 import { useRef, type PointerEvent } from "react";
 import Image from "next/image";
+import { useContent } from "@/components/content/ContentProvider";
 import {
   motion,
   useMotionTemplate,
@@ -75,6 +76,7 @@ function TunnelFrame({
  * the stage steers the vanishing point. Every property animated is transform or opacity.
  */
 export function DescentTunnel({ photos }: { photos: Photo[] }) {
+  const t = useContent();
   const reduced = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const frames = photos.slice(0, FRAME_COUNT);
@@ -142,11 +144,11 @@ export function DescentTunnel({ photos }: { photos: Photo[] }) {
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center mix-blend-difference"
           style={{ scale: titleScale, opacity: titleOpacity }}
         >
-          <p className="text-[10px] uppercase tracking-[0.4em]">Chapter Two</p>
+          <p className="text-[10px] uppercase tracking-[0.4em]">{t("descent.chapter")}</p>
           <p className="mt-3 font-display text-[clamp(2.6rem,13vw,8rem)] leading-[0.9] tracking-[-0.03em]">
-            ENTER
+            {t("descent.title1")}
             <br />
-            <span className="italic font-normal">THE FRAME</span>
+            <span className="italic font-normal">{t("descent.title2")}</span>
           </p>
         </motion.div>
 
@@ -156,8 +158,8 @@ export function DescentTunnel({ photos }: { photos: Photo[] }) {
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center mix-blend-difference"
           style={{ opacity: endOpacity, y: endY }}
         >
-          <p className="font-display text-[clamp(2.2rem,10vw,6rem)] italic leading-none tracking-tight">Developed.</p>
-          <p className="mt-4 text-[10px] uppercase tracking-[0.34em]">Keep going to meet the plates</p>
+          <p className="font-display text-[clamp(2.2rem,10vw,6rem)] italic leading-none tracking-tight">{t("descent.endTitle")}</p>
+          <p className="mt-4 text-[10px] uppercase tracking-[0.34em]">{t("descent.endHint")}</p>
         </motion.div>
 
         {/* Scroll hint, then a live depth gauge */}
@@ -166,7 +168,7 @@ export function DescentTunnel({ photos }: { photos: Photo[] }) {
           className="pointer-events-none absolute inset-x-0 bottom-24 text-center text-[10px] uppercase tracking-[0.34em] text-[var(--ink-light-muted)] md:bottom-10"
           style={{ opacity: hintOpacity }}
         >
-          Scroll to descend · drag to steer
+          {t("descent.scrollHint")}
         </motion.p>
         <div
           aria-hidden="true"

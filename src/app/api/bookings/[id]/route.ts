@@ -23,7 +23,7 @@ export const PATCH = withAdmin<Params>(
       );
     }
 
-    const updated = updateBookingStatus(id, parsed.data.status);
+    const updated = await updateBookingStatus(id, parsed.data.status);
     if (!updated) return apiError("NOT_FOUND", "Booking inquiry not found.", 404);
     return apiSuccess({ booking: updated });
   },
@@ -36,7 +36,7 @@ export const DELETE = withAdmin<Params>(
     const id = parseId(params.id);
     if (!id) return apiError("INVALID_ID", "Invalid booking id.", 400);
 
-    if (!deleteBooking(id)) return apiError("NOT_FOUND", "Booking inquiry not found.", 404);
+    if (!(await deleteBooking(id))) return apiError("NOT_FOUND", "Booking inquiry not found.", 404);
     return apiSuccess({ deletedId: id });
   },
 );

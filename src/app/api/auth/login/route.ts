@@ -47,10 +47,8 @@ export async function POST(req: NextRequest) {
     const emailLimit = checkRateLimit(`login:email:${email}`, MAX_ATTEMPTS_PER_EMAIL, WINDOW_MS);
     if (!emailLimit.allowed) return tooMany(emailLimit.retryAfterSeconds);
 
-    const db = getDb();
-    const admin = db
-      .prepare("SELECT id, email, password_hash, role FROM admin_users WHERE email = ?")
-      .get(email) as unknown as AdminRow | undefined;
+    const db = await getDb();
+    const admin = await db.get<AdminRow>("SELECT id, email, password_hash, role FROM admin_users WHERE email = ?", [email]);
 
     // Same work whether or not the email exists, so response time does not reveal valid emails.
     const valid = admin
@@ -61,7 +59,7 @@ export async function POST(req: NextRequest) {
       return apiError("INVALID_CREDENTIALS", "Invalid studio email or password.", 401);
     }
 
-    db.prepare("UPDATE admin_users SET last_login_at = datetime('now') WHERE id = ?").run(admin.id);
+    await db.run("UPDATE admin_users SET last_login_at = datetime('now') WHERE id = ?", [admin.id]);
 
     const token = await createSessionToken(
       { userId: admin.id, email: admin.email, role: "admin" },

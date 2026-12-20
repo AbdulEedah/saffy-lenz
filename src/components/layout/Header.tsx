@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { EASE_OUT_EXPO } from "@/components/motion/MotionPrimitives";
 import { SITE_CONFIG } from "@/config/site";
+import { useContent } from "@/components/content/ContentProvider";
 
 const NAV_LINKS = [
   { label: "Portrait", href: "#gallery", category: "portrait" as const },
@@ -21,6 +22,7 @@ export function Header({
   onSelectCategory?: (category: "portrait" | "wedding" | "editorials") => void;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const t = useContent();
 
   const handleLinkClick = (category: "portrait" | "wedding" | "editorials" | null) => {
     if (category && onSelectCategory) {
@@ -122,7 +124,7 @@ export function Header({
             </nav>
 
             <div className="flex items-center justify-between border-t border-[var(--line-dark)] pt-5 text-xs uppercase tracking-[0.18em] text-[var(--ink-light-muted)]">
-              <span>{SITE_CONFIG.location}</span>
+              <span>{t("contact.location")}</span>
               <Link
                 href="/admin"
                 onClick={() => setDrawerOpen(false)}

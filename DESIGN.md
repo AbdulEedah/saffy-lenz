@@ -44,7 +44,7 @@ No pure `#000000` or `#ffffff`. Every neutral carries subtle warm-silver tint (`
 - **GPU-only**: Animate `transform`, `opacity`, and `clip-path` only. Never animate layout properties (`width`, `height`, `top`, `left`).
 - **Signatures**:
   1. Shutter curtain hero reveal + kinetic split-line typography.
-  2. Scroll-linked 3D perspective stage (`perspective: 1200px`, continuous `rotateX` / `translateZ` / scale choreography).
+  2. Pinned horizontal 3D deck (`perspective: 1200px`): the section is ~60svh of scroll per plate tall and its stage sticks to the viewport, so vertical scrolling glides the plates sideways (continuous `x` / `translateZ` / `rotateY` / scale from one spring-smoothed position value). After the last plate the stage releases and the page scrolls on normally. Arrows, swipes and taps simply scroll the page to the right spot.
   3. 3D interactive tilt & sheen on featured plates + swipeable mobile deck.
   4. Clip-path silver-gelatin darkroom reveal on gallery entries.
   5. Full-screen tactile Lightbox with smooth scale transition, keyboard/swipe controls, and EXIF/story drawer.

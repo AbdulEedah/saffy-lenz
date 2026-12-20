@@ -7,8 +7,10 @@ export const CHAPTERS = [
   { id: "top", label: "Opening" },
   { id: "descent", label: "The Descent" },
   { id: "stage-3d", label: "Darkroom Deck" },
+  { id: "manifesto", label: "The Manifesto" },
   { id: "gallery", label: "The Series" },
   { id: "reviews", label: "Testimony" },
+  { id: "studio", label: "The Method" },
   { id: "booking", label: "The Atelier" },
 ] as const;
 

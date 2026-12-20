@@ -74,6 +74,7 @@ export const updatePhotoSchema = z
     aspectRatio: aspectRatioSchema.optional(),
     featured: z.boolean().optional(),
     sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+    deckOrder: z.coerce.number().int().min(0).max(9999).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided for update.",

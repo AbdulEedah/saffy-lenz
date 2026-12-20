@@ -58,9 +58,11 @@ export async function verifySessionToken(token: string): Promise<AdminSession | 
       return null;
     }
 
-    const row = getDb().prepare("SELECT email, password_hash FROM admin_users WHERE id = ?").get(userId) as
-      | { email: string; password_hash: string }
-      | undefined;
+    const db = await getDb();
+    const row = await db.get<{ email: string; password_hash: string }>(
+      "SELECT email, password_hash FROM admin_users WHERE id = ?",
+      [userId],
+    );
     if (!row || row.email !== email || passwordFingerprint(row.password_hash) !== pv) {
       return null;
     }

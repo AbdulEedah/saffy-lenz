@@ -4,10 +4,10 @@ import { useRef, type PointerEvent } from "react";
 import Image from "next/image";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDownRight, Sparkles } from "lucide-react";
-import { EASE_OUT_EXPO, KineticLine } from "@/components/motion/MotionPrimitives";
+import { EASE_OUT_EXPO, KineticLine, MagneticWrap } from "@/components/motion/MotionPrimitives";
 import { useIntro } from "@/components/cinema/IntroContext";
 import { useScrollMap } from "@/components/cinema/useScrollMap";
-import { SITE_CONFIG } from "@/config/site";
+import { useContent } from "@/components/content/ContentProvider";
 import { haptic } from "@/lib/haptics";
 import type { Photo } from "@/types/portfolio";
 
@@ -36,6 +36,7 @@ export function HeroStage({
   const ghostY = useScrollMap(scrollYProgress, [0, 1], ["0%", "-12%"]);
 
   const { ready } = useIntro();
+  const t = useContent();
   const reduced = useReducedMotion();
   const show = (delay: number, y = 18) => ({
     initial: { opacity: 0, y },
@@ -92,46 +93,50 @@ export function HeroStage({
           {...show(0, 12)}
           className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line-dark)] pb-4 text-[11px] uppercase tracking-[0.24em] text-[var(--ink-light-muted)]"
         >
-          <span>Monochrome Monograph · Est. Atelier</span>
-          <span>{SITE_CONFIG.location}</span>
+          <span>{t("hero.eyebrow")}</span>
+          <span>{t("contact.location")}</span>
         </motion.div>
 
         {/* Main Asymmetric Stage */}
         <div className="mt-8 grid items-end gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-8">
           <motion.div style={{ y: textY }} className="lg:col-span-7">
             <h1 className="font-display text-[clamp(3rem,12.5vw,7.75rem)] leading-[0.9] tracking-[-0.03em]">
-              <KineticLine play={ready} delay={0.05}>SILENCE</KineticLine>
+              <KineticLine play={ready} delay={0.05}>{t("hero.line1")}</KineticLine>
               <KineticLine play={ready} delay={0.14} className="italic font-normal text-[var(--ink-light-muted)]">
-                SCULPTED IN
+                {t("hero.line2")}
               </KineticLine>
-              <KineticLine play={ready} delay={0.22}>SILVER.</KineticLine>
+              <KineticLine play={ready} delay={0.22}>{t("hero.line3")}</KineticLine>
             </h1>
 
             <motion.p
               {...show(0.42)}
               className="mt-6 max-w-lg text-sm leading-relaxed text-[var(--ink-light-muted)] sm:text-base"
             >
-              High-contrast Portrait, Wedding, and Editorial commissions crafted like physical darkroom prints. Built for slow observation on every screen.
+              {t("hero.intro")}
             </motion.p>
 
             <motion.div
               {...show(0.54)}
               className="mt-8 flex flex-wrap items-center gap-3.5"
             >
-              <a
-                href="#stage-3d"
-                className="inline-flex items-center gap-2 bg-[var(--ink-light)] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg-obsidian)] transition-transform active:scale-[0.98] hover:opacity-90"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Enter 3D Stage
-              </a>
-              <a
-                href="#booking"
-                className="inline-flex items-center gap-2 border border-[var(--line-dark)] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--ink-light)] transition-colors hover:border-[var(--ink-light)]"
-              >
-                Book Session
-                <ArrowDownRight className="h-3.5 w-3.5" />
-              </a>
+              <MagneticWrap>
+                <a
+                  href="#stage-3d"
+                  className="inline-flex items-center gap-2 bg-[var(--ink-light)] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--bg-obsidian)] transition-transform active:scale-[0.98] hover:opacity-90"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {t("hero.cta1")}
+                </a>
+              </MagneticWrap>
+              <MagneticWrap>
+                <a
+                  href="#booking"
+                  className="inline-flex items-center gap-2 border border-[var(--line-dark)] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--ink-light)] transition-colors hover:border-[var(--ink-light)]"
+                >
+                  {t("hero.cta2")}
+                  <ArrowDownRight className="h-3.5 w-3.5" />
+                </a>
+              </MagneticWrap>
             </motion.div>
 
             {/* Secondary floating plate on desktop, compact strip on mobile */}

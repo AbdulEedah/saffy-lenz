@@ -11,11 +11,19 @@ import {
   Loader2,
   LogOut,
   MessageSquareQuote,
+  Pencil,
   Star,
   Trash2,
+  Type,
   Upload,
 } from "lucide-react";
+import { DeckOrderPanel } from "@/components/admin/DeckOrderPanel";
+import { PlateEditor } from "@/components/admin/PlateEditor";
+import { SiteTextEditor } from "@/components/admin/SiteTextEditor";
+import type { ContentValues } from "@/config/content";
 import { CATEGORY_META, SITE_CONFIG } from "@/config/site";
+import { orderDeck, slotLabel } from "@/lib/deck";
+import { prepareImageForUpload } from "@/lib/prepare-image";
 import type {
   AspectRatio,
   Booking,
@@ -25,7 +33,7 @@ import type {
   Review,
 } from "@/types/portfolio";
 
-type StudioTab = "photos" | "bookings" | "reviews";
+type StudioTab = "photos" | "content" | "bookings" | "reviews";
 
 const STATUS_OPTIONS: BookingStatus[] = ["new", "reviewing", "confirmed", "archived"];
 const ASPECT_OPTIONS: AspectRatio[] = ["4/5", "3/4", "1/1", "16/10", "2/3"];
@@ -35,8 +43,10 @@ export function AdminDashboard({
   initialPhotos,
   initialBookings,
   initialReviews,
+  initialContent,
 }: {
   adminEmail: string;
+  initialContent: ContentValues;
   initialPhotos: Photo[];
   initialBookings: Booking[];
   initialReviews: Review[];
@@ -47,6 +57,7 @@ export function AdminDashboard({
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
   const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [editing, setEditing] = useState<Photo | null>(null);
 
   // Upload form state
   const [file, setFile] = useState<File | null>(null);
@@ -99,7 +110,7 @@ export function AdminDashboard({
     setUploading(true);
     try {
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", await prepareImageForUpload(file));
       form.append("categorySlug", categorySlug);
       form.append("title", title);
       form.append("altText", altText || `${title} monochrome photograph`);
@@ -159,6 +170,7 @@ export function AdminDashboard({
   };
 
   const handleDeletePhoto = async (photo: Photo) => {
+    if (!window.confirm(`Delete "${photo.title}" permanently? Its picture file is removed too.`)) return;
     const res = await fetch(`/api/photos/${photo.id}`, { method: "DELETE" });
     if (res.ok) {
       setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
@@ -238,6 +250,7 @@ export function AdminDashboard({
     }
   };
 
+  const deckOrdered = orderDeck(photos);
   const visiblePhotos =
     photoFilter === "all" ? photos : photos.filter((p) => p.categorySlug === photoFilter);
 
@@ -287,6 +300,19 @@ export function AdminDashboard({
           >
             <ImagePlus className="h-3.5 w-3.5" />
             Plates ({photos.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab("content")}
+            className={`inline-flex items-center gap-2 border px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] ${
+              tab === "content"
+                ? "border-[var(--ink-light)] bg-[var(--ink-light)] text-[var(--bg-obsidian)]"
+                : "border-[var(--line-dark)] text-[var(--ink-light-muted)]"
+            }`}
+          >
+            <Type className="h-3.5 w-3.5" />
+            Site Text
           </button>
 
           <button
@@ -491,7 +517,10 @@ export function AdminDashboard({
             </form>
 
             {/* Existing Plates Manager */}
-            <div className="lg:col-span-8">
+            <div className="space-y-8 lg:col-span-8">
+              <DeckOrderPanel photos={photos} onChange={setPhotos} onNotify={setBanner} />
+
+              <div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line-dark)] pb-4">
                 <h2 className="font-display text-2xl">Archived Plates</h2>
                 <div className="flex flex-wrap gap-1.5">
@@ -534,6 +563,9 @@ export function AdminDashboard({
                         <p className="mt-0.5 text-[11px] text-[var(--ink-light-muted)]">
                           {photo.location || "Studio"} · {photo.year}
                         </p>
+                        <p className="mt-1 text-[10px] uppercase tracking-[0.14em] text-[var(--ink-light)]">
+                          {slotLabel(photo, deckOrdered) ?? "Gallery only"}
+                        </p>
                       </div>
 
                       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -566,9 +598,19 @@ export function AdminDashboard({
 
                         <button
                           type="button"
+                          onClick={() => setEditing(photo)}
+                          aria-label={`Edit ${photo.title}`}
+                          className="ml-auto inline-flex items-center gap-1 border border-[var(--line-dark)] px-2 py-1 text-[10px] uppercase tracking-[0.14em] hover:border-[var(--ink-light)]"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleDeletePhoto(photo)}
                           aria-label={`Delete ${photo.title}`}
-                          className="ml-auto flex h-7 w-7 items-center justify-center border border-[var(--line-dark)] text-[var(--ink-light-muted)] hover:border-[var(--ink-light)] hover:text-[var(--ink-light)]"
+                          className="flex h-7 w-7 items-center justify-center border border-[var(--line-dark)] text-[var(--ink-light-muted)] hover:border-[var(--ink-light)] hover:text-[var(--ink-light)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -577,9 +619,12 @@ export function AdminDashboard({
                   </div>
                 ))}
               </div>
+              </div>
             </div>
           </div>
         )}
+
+        {tab === "content" && <SiteTextEditor initialContent={initialContent} onNotify={setBanner} />}
 
         {/* BOOKINGS TAB */}
         {tab === "bookings" && (
@@ -755,6 +800,19 @@ export function AdminDashboard({
           </div>
         )}
       </div>
+
+      {editing && (
+        <PlateEditor
+          photo={editing}
+          slot={slotLabel(editing, deckOrdered)}
+          onClose={() => setEditing(null)}
+          onSaved={(updated, message) => {
+            setPhotos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            setEditing((cur) => (cur && cur.id === updated.id ? updated : cur));
+            setBanner({ type: "ok", text: message });
+          }}
+        />
+      )}
     </div>
   );
 }

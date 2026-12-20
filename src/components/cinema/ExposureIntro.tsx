@@ -7,8 +7,8 @@ import { useIntro } from "@/components/cinema/IntroContext";
 import { haptic } from "@/lib/haptics";
 
 const SESSION_KEY = "saffy:intro-seen";
-const COUNT_SECONDS = 1.9;
-const CLICK_AT_MS = 2500;
+const COUNT_SECONDS = 3.4;
+const CLICK_AT_MS = 4300;
 const OPEN_MS = 1150;
 const WORDMARK = "SAFFY".split("");
 
@@ -158,7 +158,7 @@ export function ExposureIntro() {
                 className="inline-block"
                 initial={{ y: "115%" }}
                 animate={{ y: "0%" }}
-                transition={{ duration: 0.9, delay: 1.0 + i * 0.09, ease: EASE_OUT_EXPO }}
+                transition={{ duration: 0.9, delay: 1.9 + i * 0.12, ease: EASE_OUT_EXPO }}
               >
                 {letter}
               </motion.span>
@@ -169,7 +169,7 @@ export function ExposureIntro() {
             className="mt-5 text-[10px] uppercase tracking-[0.34em] text-[var(--ink-light-muted)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 1.7, duration: 0.8 }}
+            transition={{ delay: 3.0, duration: 0.9 }}
           >
             Monochrome Atelier
           </motion.p>
@@ -186,7 +186,7 @@ export function ExposureIntro() {
           animate={{ opacity: opening ? 0 : 1 }}
         >
           <span>Roll 01 · 35mm</span>
-          <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.5, 1] }} transition={{ delay: 0.6, duration: 1.6 }}>
+          <motion.span initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.5, 1] }} transition={{ delay: 1.2, duration: 2.4 }}>
             Tap to enter
           </motion.span>
         </motion.div>
