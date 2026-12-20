@@ -82,7 +82,7 @@ export function HeroStage({
       <motion.div
         aria-hidden="true"
         style={{ scale: ghostScale, opacity: ghostOpacity, y: ghostY }}
-        className="pointer-events-none absolute inset-x-0 bottom-[-6%] z-0 select-none text-center font-display text-[clamp(9rem,46vw,34rem)] leading-none tracking-[-0.05em] text-transparent [-webkit-text-stroke:1px_var(--line-dark)]"
+        className="pointer-events-none absolute inset-x-0 top-[34%] z-0 select-none text-center font-display text-[30vw] leading-none tracking-[-0.05em] text-transparent [-webkit-text-stroke:1.5px_oklch(0.36_0.004_75)] md:bottom-[-6%] md:top-auto md:text-[clamp(9rem,46vw,34rem)] md:[-webkit-text-stroke:1px_var(--line-dark)]"
       >
         SAFFY
       </motion.div>
