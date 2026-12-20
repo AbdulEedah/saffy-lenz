@@ -6,7 +6,6 @@ import { EASE_OUT_EXPO } from "@/components/motion/MotionPrimitives";
 import { useIntro } from "@/components/cinema/IntroContext";
 import { haptic } from "@/lib/haptics";
 
-const SESSION_KEY = "saffy:intro-seen";
 const COUNT_SECONDS = 3.4;
 const CLICK_AT_MS = 4300;
 const OPEN_MS = 1150;
@@ -17,7 +16,7 @@ type Phase = "loading" | "open" | "done";
 /**
  * The opening sequence: a film-roll counter races to 100, the wordmark develops, the shutter
  * CLICKS (flash + haptic), and two blades part to reveal the site while the hero choreography starts.
- * Plays once per browser session. Tap anywhere to skip. Skipped entirely for reduced-motion users.
+ * Plays on every page load and refresh. Tap anywhere to skip. Skipped only for reduced-motion users.
  */
 export function ExposureIntro() {
   const { setReady } = useIntro();
@@ -33,11 +32,6 @@ export function ExposureIntro() {
   const open = () => {
     if (opened.current) return;
     opened.current = true;
-    try {
-      sessionStorage.setItem(SESSION_KEY, "1");
-    } catch {
-      /* private mode: it simply replays next visit */
-    }
     haptic([14, 40, 22]);
     setReady(true);
     setPhase("open");
@@ -46,14 +40,8 @@ export function ExposureIntro() {
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let seen = false;
-    try {
-      seen = sessionStorage.getItem(SESSION_KEY) === "1";
-    } catch {
-      /* private mode: just play it */
-    }
 
-    if (reduced || seen) {
+    if (reduced) {
       // Deferred a tick so the overlay unmounts from a callback rather than synchronously in the effect.
       const skip = window.setTimeout(() => {
         setPhase("done");
@@ -139,7 +127,7 @@ export function ExposureIntro() {
           transition={{ duration: 0.8, ease: EASE_OUT_EXPO }}
         >
           <motion.p
-            className="font-display text-[clamp(5rem,30vw,15rem)] leading-none tracking-[-0.04em] text-[var(--ink-light)]/90 tabular-nums"
+            className="font-display text-[clamp(5rem,30vw,15rem)] leading-none tracking-[-0.04em] text-[var(--ink-light)] tabular-nums"
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: EASE_OUT_EXPO }}
