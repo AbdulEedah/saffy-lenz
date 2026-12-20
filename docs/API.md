@@ -5,7 +5,11 @@ All endpoints return a consistent JSON envelope:
 - **Success**: `{ "ok": true, "data": { ... } }`
 - **Error**: `{ "ok": false, "error": { "code": "...", "message": "...", "details"?: { ... } } }`
 
-Mutating routes (`POST`, `PATCH`, `DELETE`) verify same-origin headers (`Origin` / `Referer` vs `Host`) to mitigate CSRF. Admin routes require a valid `HttpOnly` session cookie (`saffy_studio_session`).
+Mutating routes (`POST`, `PATCH`, `DELETE`) verify same-origin to mitigate CSRF: `Sec-Fetch-Site` first, then `Origin` / `Referer` against the request host, `X-Forwarded-Host` and `NEXT_PUBLIC_SITE_URL`. A request carrying none of these is rejected.
+
+Rate limits (in-memory, per process; return `429` with `Retry-After`): login is limited to 10 attempts per IP and 5 per email per 15 minutes, and public booking inquiries to 5 per IP per hour. The booking form also carries a hidden `website` honeypot field; filled requests get a normal-looking `201` but are not stored.
+
+Sessions are bound to the admin's password: changing `ADMIN_PASSWORD` or deleting the admin invalidates existing cookies. Uploaded images are re-encoded to strip EXIF/GPS metadata, and uploads over 8 MB are rejected with `413` before parsing. Admin routes require a valid `HttpOnly` session cookie (`saffy_studio_session`).
 
 ## Authentication
 

@@ -28,6 +28,8 @@ export function BookingSection({
   const [location, setLocation] = useState("");
   const [budgetTier, setBudgetTier] = useState<string>(BUDGET_TIERS[0]);
   const [message, setMessage] = useState("");
+  // Honeypot: real visitors never see or fill this; bots usually do.
+  const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function BookingSection({
           location,
           budgetTier,
           message,
+          website,
         }),
       });
       const json = await res.json();
@@ -157,6 +160,20 @@ export function BookingSection({
                 noValidate
                 className="space-y-6 border border-[var(--line-dark)] bg-[var(--bg-obsidian-2)] p-5 sm:p-8"
               >
+                <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+                  <label>
+                    Website
+                    <input
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={website}
+                      onChange={(e) => setWebsite(e.target.value)}
+                    />
+                  </label>
+                </div>
+
                 {/* Commission Category Chips */}
                 <div>
                   <span className="block text-[11px] uppercase tracking-[0.22em] text-[var(--ink-light-muted)]">

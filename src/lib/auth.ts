@@ -2,12 +2,14 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { SignJWT, jwtVerify } from "jose";
+import { getDb } from "@/db";
+import { passwordFingerprint } from "@/lib/password";
 import type { AdminSession } from "@/types/portfolio";
 
 export const SESSION_COOKIE_NAME = "saffy_studio_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-let devEphemeralSecret: string | null = null;
+const globalForSecret = globalThis as unknown as { __saffyDevSecret?: string };
 
 function getSessionSecretKey(): Uint8Array {
   const configured = process.env.SESSION_SECRET;
@@ -19,42 +21,20 @@ function getSessionSecretKey(): Uint8Array {
     throw new Error("SESSION_SECRET environment variable must be set and at least 32 characters in production.");
   }
 
-  if (!devEphemeralSecret) {
-    devEphemeralSecret = crypto.randomBytes(32).toString("hex");
+  // Dev only: survives HMR reloads so sessions are not invalidated on every edit.
+  if (!globalForSecret.__saffyDevSecret) {
+    globalForSecret.__saffyDevSecret = crypto.randomBytes(32).toString("hex");
   }
-  return new TextEncoder().encode(devEphemeralSecret);
+  return new TextEncoder().encode(globalForSecret.__saffyDevSecret);
 }
 
-/**
- * Hashes a password with a per-user 16-byte random salt using scrypt.
- */
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
-}
-
-/**
- * Timing-safe verification of a password against a stored `salt:hash` value.
- */
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(":");
-  if (parts.length !== 2) return false;
-  const [salt, originalHex] = parts;
-  if (!salt || !originalHex) return false;
-
-  const candidateBuf = crypto.scryptSync(password, salt, 64);
-  const originalBuf = Buffer.from(originalHex, "hex");
-  if (candidateBuf.length !== originalBuf.length) return false;
-  return crypto.timingSafeEqual(candidateBuf, originalBuf);
-}
-
-export async function createSessionToken(session: AdminSession): Promise<string> {
+export async function createSessionToken(session: AdminSession, passwordHash: string): Promise<string> {
   const key = getSessionSecretKey();
   return new SignJWT({
     sub: String(session.userId),
     email: session.email,
     role: session.role,
+    pv: passwordFingerprint(passwordHash),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -62,6 +42,10 @@ export async function createSessionToken(session: AdminSession): Promise<string>
     .sign(key);
 }
 
+/**
+ * Verifies the JWT, then confirms the admin still exists and has not changed their password
+ * since the token was issued, so a password change or a deleted admin revokes old sessions.
+ */
 export async function verifySessionToken(token: string): Promise<AdminSession | null> {
   try {
     const key = getSessionSecretKey();
@@ -69,7 +53,15 @@ export async function verifySessionToken(token: string): Promise<AdminSession | 
     const userId = Number(payload.sub);
     const email = typeof payload.email === "string" ? payload.email : "";
     const role = payload.role === "admin" ? "admin" : null;
-    if (!Number.isInteger(userId) || userId <= 0 || !email || !role) {
+    const pv = typeof payload.pv === "string" ? payload.pv : "";
+    if (!Number.isInteger(userId) || userId <= 0 || !email || !role || !pv) {
+      return null;
+    }
+
+    const row = getDb().prepare("SELECT email, password_hash FROM admin_users WHERE id = ?").get(userId) as
+      | { email: string; password_hash: string }
+      | undefined;
+    if (!row || row.email !== email || passwordFingerprint(row.password_hash) !== pv) {
       return null;
     }
     return { userId, email, role };
@@ -102,32 +94,39 @@ export function buildSessionCookieOptions(maxAgeSeconds = SESSION_TTL_SECONDS) {
   };
 }
 
+function allowedHosts(req: NextRequest): Set<string> {
+  const hosts = new Set<string>();
+  const host = req.headers.get("host");
+  if (host) hosts.add(host);
+  const forwarded = req.headers.get("x-forwarded-host");
+  if (forwarded) hosts.add(forwarded.split(",")[0].trim());
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  if (site) {
+    try {
+      hosts.add(new URL(site).host);
+    } catch {
+      /* ignore malformed site URL */
+    }
+  }
+  return hosts;
+}
+
 /**
- * Verifies same-origin for mutating requests to mitigate CSRF attacks.
+ * CSRF defence for mutating requests: fetch-metadata first, then Origin/Referer against the
+ * site's own hosts. A request carrying neither is rejected (browsers always send one of them).
  */
 export function verifySameOrigin(req: NextRequest): boolean {
-  const host = req.headers.get("host");
-  if (!host) return false;
-
-  const origin = req.headers.get("origin");
-  if (origin) {
-    try {
-      const originUrl = new URL(origin);
-      return originUrl.host === host;
-    } catch {
-      return false;
-    }
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite) {
+    return fetchSite === "same-origin" || fetchSite === "none";
   }
 
-  const referer = req.headers.get("referer");
-  if (referer) {
-    try {
-      const refererUrl = new URL(referer);
-      return refererUrl.host === host;
-    } catch {
-      return false;
-    }
+  const hosts = allowedHosts(req);
+  const source = req.headers.get("origin") ?? req.headers.get("referer");
+  if (!source || hosts.size === 0) return false;
+  try {
+    return hosts.has(new URL(source).host);
+  } catch {
+    return false;
   }
-
-  return true;
 }

@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { apiError, apiSuccess, logServerError } from "@/lib/api-response";
 import { getAdminSessionFromRequest, verifySameOrigin } from "@/lib/auth";
+import { notifyNewBooking } from "@/lib/notify";
+import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { bookingStatusSchema, createBookingSchema } from "@/lib/validation";
 import { createBooking, listBookings } from "@/services/booking.service";
 
@@ -29,10 +31,20 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const WINDOW_MS = 60 * 60 * 1000;
+const MAX_INQUIRIES_PER_IP = 5;
+
 export async function POST(req: NextRequest) {
   try {
     if (!verifySameOrigin(req)) {
       return apiError("FORBIDDEN", "Cross-origin request rejected.", 403);
+    }
+
+    const limit = checkRateLimit(`booking:ip:${clientIp(req)}`, MAX_INQUIRIES_PER_IP, WINDOW_MS);
+    if (!limit.allowed) {
+      const res = apiError("RATE_LIMITED", "Too many inquiries from this connection. Please try again later.", 429);
+      res.headers.set("Retry-After", String(limit.retryAfterSeconds));
+      return res;
     }
 
     const body = await req.json().catch(() => null);
@@ -46,7 +58,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const booking = createBooking(parsed.data);
+    const { website, ...input } = parsed.data;
+
+    // Honeypot tripped: pretend it worked so bots do not learn to adapt, but store nothing.
+    if (website.trim() !== "") {
+      return apiSuccess(
+        {
+          booking: {
+            id: 0,
+            clientName: input.clientName,
+            categorySlug: input.categorySlug,
+            status: "new" as const,
+            createdAt: new Date().toISOString(),
+          },
+        },
+        201,
+      );
+    }
+
+    const booking = createBooking(input);
+    notifyNewBooking(booking);
+
     return apiSuccess(
       {
         booking: {

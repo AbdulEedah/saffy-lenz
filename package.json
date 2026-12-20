@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node src/db/migrate.mjs",
-    "db:seed": "node src/db/seed.mjs"
+    "db:seed": "node src/db/seed.mjs",
+    "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "jose": "^6.1.3",
@@ -18,6 +19,7 @@
     "next": "^16.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "sharp": "^0.35.6",
     "zod": "^3.25.0"
   },
   "devDependencies": {

@@ -74,8 +74,11 @@ erDiagram
 
 ## Migration Strategy
 
-- `src/db/schema.sql` uses idempotent `CREATE TABLE IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS` statements, executed automatically on first server boot and runnable anytime via `npm run db:migrate`.
-- Future additive columns can be applied via numbered SQL migrations in `src/db/migrations/` tracked by a `schema_migrations` table.
+- `src/db/schema.ts` holds an ordered list of numbered migrations. The applied version is stored in SQLite's `PRAGMA user_version`; each pending migration runs in its own `BEGIN IMMEDIATE` transaction and is followed by a foreign-key check. They run automatically on first server boot and anytime via `npm run db:migrate`.
+- To change the schema, **append** a new `{ version, sql }` entry. Never edit a released one.
+- v1 is the original schema. v2 drops the hard-coded category-slug `CHECK` constraints (slugs are validated by Zod and live in config), so adding a category no longer needs a table rebuild.
+- The connection sets `busy_timeout = 5000` so concurrent build workers wait for the write lock instead of failing with "database is locked".
+- Timestamps are stored as UTC `datetime('now')` text and returned by the API as ISO-8601 with a trailing `Z`.
 
 ## Example Parameterized Queries
 

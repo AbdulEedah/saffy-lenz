@@ -1,14 +1,12 @@
 import { z } from "zod";
 
 /**
- * Strips angle brackets and control characters to mitigate stored XSS
- * even before React's automatic JSX escaping.
+ * Normalizes user text: control characters become spaces, then trims.
+ * Output escaping is React's job; "<" and ">" are deliberately kept so ordinary text
+ * ("I <3 this shoot") is not silently altered. Never render stored text as raw HTML.
  */
 export function sanitizePlainText(input: string): string {
-  return input
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .replace(/[<>]/g, "")
-    .trim();
+  return input.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
 }
 
 export const categorySlugSchema = z.enum(["portrait", "wedding", "editorials"]);
@@ -19,7 +17,8 @@ export const bookingStatusSchema = z.enum(["new", "reviewing", "confirmed", "arc
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid studio email address.").max(160),
-  password: z.string().min(6, "Password must be at least 6 characters.").max(128),
+  // Length rules apply when the admin password is set (see db/admin.ts), not at sign-in.
+  password: z.string().min(1, "Enter your password.").max(128),
 });
 
 export const createPhotoSchema = z.object({
@@ -123,6 +122,8 @@ export const createBookingSchema = z.object({
     .min(12, "Tell us a little about your vision (at least 12 characters).")
     .max(2000, "Message must be under 2000 characters.")
     .transform(sanitizePlainText),
+  /** Honeypot: hidden from people, filled by bots. Handled in the route; never stored. */
+  website: z.string().max(200).optional().default(""),
 });
 
 export const updateBookingSchema = z.object({
@@ -144,6 +145,11 @@ export const updateReviewSchema = z
     published: z.boolean().optional(),
     sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
     quote: z.string().trim().min(12).max(800).transform(sanitizePlainText).optional(),
+    clientName: z.string().trim().min(2).max(100).transform(sanitizePlainText).optional(),
+    clientRole: z.string().trim().min(2).max(120).transform(sanitizePlainText).optional(),
+    categorySlug: categorySlugSchema.optional(),
+    rating: z.coerce.number().int().min(1).max(5).optional(),
+    projectTitle: z.string().trim().max(140).transform(sanitizePlainText).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Provide at least one field to update.",

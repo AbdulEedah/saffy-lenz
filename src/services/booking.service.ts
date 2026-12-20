@@ -1,3 +1,4 @@
+import { sqliteToIso } from "@/lib/dates";
 import { getDb } from "@/db";
 import type { Booking, BookingStatus, CategorySlug } from "@/types/portfolio";
 
@@ -28,8 +29,8 @@ function mapBooking(row: BookingRow): Booking {
     budgetTier: row.budget_tier,
     message: row.message,
     status: row.status,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: sqliteToIso(row.created_at),
+    updatedAt: sqliteToIso(row.updated_at),
   };
 }
 

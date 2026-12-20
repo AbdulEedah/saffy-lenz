@@ -1,3 +1,4 @@
+import { sqliteToIso } from "@/lib/dates";
 import { getDb } from "@/db";
 import { deleteUploadedImageIfLocal } from "@/lib/storage";
 import type { AspectRatio, Category, CategorySlug, Photo } from "@/types/portfolio";
@@ -57,8 +58,8 @@ function mapPhoto(row: PhotoRow): Photo {
     aspectRatio: row.aspect_ratio,
     featured: row.featured === 1,
     sortOrder: row.sort_order,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: sqliteToIso(row.created_at),
+    updatedAt: sqliteToIso(row.updated_at),
   };
 }
 

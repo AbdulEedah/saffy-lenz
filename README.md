@@ -22,7 +22,8 @@ High-fashion, mobile-first monochrome photography portfolio featuring **Portrait
    |---|---|---|
    | `SESSION_SECRET` | Yes (prod) | 32+ char random string used to sign HS256 studio session cookies |
    | `ADMIN_EMAIL` | Yes | Admin Studio sign-in email |
-   | `ADMIN_PASSWORD` | Yes | Admin Studio password (hashed with `scrypt` into SQLite on first run) |
+   | `ADMIN_PASSWORD` | Yes | Admin Studio password, **12+ characters, no built-in default**. Hashed with `scrypt`. Changing it and restarting updates the stored password and signs out existing sessions |
+   | `BOOKING_WEBHOOK_URL` | No | Slack/Discord/Zapier-style webhook that is pinged for every new booking inquiry |
    | `DATABASE_PATH` | No | Path to SQLite database file (default `./data/saffy.db`) |
    | `NEXT_PUBLIC_SITE_URL` | No | Canonical site URL |
    | `NEXT_PUBLIC_STUDIO_LOCATION` | No | Displayed studio location string |
@@ -32,7 +33,8 @@ High-fashion, mobile-first monochrome photography portfolio featuring **Portrait
    The database automatically runs migrations and seeds initial Portrait, Wedding, Editorial plates, Reviews, and the Admin Studio user on boot. You can also run migrations manually:
 
    ```bash
-   npm run db:migrate
+   npm run db:migrate   # applies versioned schema migrations (PRAGMA user_version)
+   npm run test         # unit tests (auth, rate limiting, validation, upload sanitizing)
    npm run dev
    ```
 
@@ -53,7 +55,7 @@ High-fashion, mobile-first monochrome photography portfolio featuring **Portrait
 - `src/components/admin/` — Protected Admin Studio login and plate/booking/review management dashboard
 - `src/components/motion/` — Exponential ease-out motion primitives (`MotionConfig`, `ShutterReveal`, `KineticLine`)
 - `src/components/layout/` — Header, mobile thumb dock, and footer
-- `src/db/` — SQLite schema (`schema.sql`), connection singleton (`index.ts`), and seed data
+- `src/db/` — SQLite versioned migrations (`schema.ts`), admin sync (`admin.ts`), connection singleton (`index.ts`), and seed data
 - `src/services/` — Parameterized database data-access services (`photo`, `booking`, `review`)
 - `src/lib/` — Password hashing & JWT cookies (`auth.ts`), Zod schemas & sanitization (`validation.ts`), binary upload validation (`storage.ts`), JSON response envelopes (`api-response.ts`)
 - `src/config/` — Site branding constants and category definitions

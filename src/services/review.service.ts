@@ -1,4 +1,5 @@
 import { getDb } from "@/db";
+import { sqliteToIso } from "@/lib/dates";
 import type { CategorySlug, Review } from "@/types/portfolio";
 
 interface ReviewRow {
@@ -25,7 +26,7 @@ function mapReview(row: ReviewRow): Review {
     projectTitle: row.project_title,
     published: row.published === 1,
     sortOrder: row.sort_order,
-    createdAt: row.created_at,
+    createdAt: sqliteToIso(row.created_at),
   };
 }
 
@@ -72,7 +73,16 @@ export function createReview(input: {
 
 export function updateReview(
   id: number,
-  patch: Partial<{ published: boolean; sortOrder: number; quote: string }>,
+  patch: Partial<{
+    published: boolean;
+    sortOrder: number;
+    quote: string;
+    clientName: string;
+    clientRole: string;
+    categorySlug: CategorySlug;
+    rating: number;
+    projectTitle: string;
+  }>,
 ): Review | null {
   const db = getDb();
   const updates: string[] = [];
@@ -89,6 +99,26 @@ export function updateReview(
   if (patch.quote !== undefined) {
     updates.push("quote = ?");
     params.push(patch.quote);
+  }
+  if (patch.clientName !== undefined) {
+    updates.push("client_name = ?");
+    params.push(patch.clientName);
+  }
+  if (patch.clientRole !== undefined) {
+    updates.push("client_role = ?");
+    params.push(patch.clientRole);
+  }
+  if (patch.categorySlug !== undefined) {
+    updates.push("category_slug = ?");
+    params.push(patch.categorySlug);
+  }
+  if (patch.rating !== undefined) {
+    updates.push("rating = ?");
+    params.push(patch.rating);
+  }
+  if (patch.projectTitle !== undefined) {
+    updates.push("project_title = ?");
+    params.push(patch.projectTitle);
   }
 
   if (updates.length === 0) return null;

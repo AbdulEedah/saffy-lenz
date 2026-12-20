@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { Readable } from "node:stream";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { apiError, logServerError } from "@/lib/api-response";
@@ -15,11 +16,14 @@ export async function GET(
       return apiError("NOT_FOUND", "Media asset not found.", 404);
     }
 
-    const buffer = fs.readFileSync(resolved.filePath);
-    return new NextResponse(buffer, {
+    // Stream from disk instead of buffering the whole image in memory.
+    const stream = Readable.toWeb(fs.createReadStream(resolved.filePath)) as ReadableStream;
+    return new NextResponse(stream, {
       status: 200,
       headers: {
         "Content-Type": resolved.contentType,
+        "Content-Length": String(resolved.size),
+        // Filenames are random and never reused, so the bytes behind a URL never change.
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
       },

@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 
-const UPLOAD_DIR = path.resolve(process.cwd(), "public", "uploads");
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
+const UPLOAD_DIR = path.resolve(/* turbopackIgnore: true */ process.cwd(), "public", "uploads");
+export const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
+const MAX_PIXELS = 80_000_000; // guards against decompression bombs
 
 const ALLOWED_SIGNATURES: Array<{
   mime: string;
@@ -47,14 +49,49 @@ const ALLOWED_SIGNATURES: Array<{
   },
 ];
 
+const CONTENT_TYPES: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+};
+
 export function getUploadDirectory(): string {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   return UPLOAD_DIR;
 }
 
+/** Detects the real image type from magic bytes (never from the file name or client MIME). */
+export function detectImageType(buffer: Buffer): { mime: string; ext: string } | null {
+  const matched = ALLOWED_SIGNATURES.find((sig) => sig.match(buffer));
+  return matched ? { mime: matched.mime, ext: matched.ext } : null;
+}
+
 /**
- * Validates an uploaded File by size and binary magic-bytes (never trusting file extension alone)
- * and persists it under a cryptographically random filename.
+ * Re-encodes the image so every metadata block (EXIF GPS, camera serials, embedded thumbnails,
+ * XMP) is dropped. EXIF orientation is applied to the pixels first so photos stay upright.
+ * Re-encoding also proves the file actually decodes as an image.
+ */
+export async function stripImageMetadata(buffer: Buffer, ext: string): Promise<Buffer> {
+  const pipeline = sharp(buffer, { limitInputPixels: MAX_PIXELS, failOn: "error" }).rotate();
+  switch (ext) {
+    case ".jpg":
+      return pipeline.jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+    case ".png":
+      return pipeline.png().toBuffer();
+    case ".webp":
+      return pipeline.webp({ quality: 92 }).toBuffer();
+    case ".avif":
+      return pipeline.avif({ quality: 70 }).toBuffer();
+    default:
+      throw new Error("Unsupported image format.");
+  }
+}
+
+/**
+ * Validates an uploaded File by size and binary magic bytes, strips metadata, and persists it
+ * under a cryptographically random filename.
  * Returns the public URL served via `/api/media/<filename>`.
  */
 export async function saveUploadedImage(file: File): Promise<{ imageUrl: string; filename: string }> {
@@ -65,19 +102,22 @@ export async function saveUploadedImage(file: File): Promise<{ imageUrl: string;
     throw new Error("Image exceeds the 8 MB upload limit.");
   }
 
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  const matched = ALLOWED_SIGNATURES.find((sig) => sig.match(buffer));
-  if (!matched) {
+  const original = Buffer.from(await file.arrayBuffer());
+  const type = detectImageType(original);
+  if (!type) {
     throw new Error("Unsupported image format. Upload a JPEG, PNG, WebP, or AVIF photograph.");
   }
 
-  const dir = getUploadDirectory();
-  const safeName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${matched.ext}`;
-  const fullPath = path.join(dir, safeName);
+  let clean: Buffer;
+  try {
+    clean = await stripImageMetadata(original, type.ext);
+  } catch {
+    throw new Error("That file could not be read as a valid image.");
+  }
 
-  fs.writeFileSync(fullPath, buffer);
+  const dir = getUploadDirectory();
+  const safeName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${type.ext}`;
+  await fs.promises.writeFile(path.join(dir, safeName), clean, { flag: "wx" });
 
   return {
     imageUrl: `/api/media/${safeName}`,
@@ -90,34 +130,33 @@ export function deleteUploadedImageIfLocal(imageUrl: string): void {
   const filename = path.basename(imageUrl);
   if (!/^[a-zA-Z0-9._-]+$/.test(filename)) return;
   const target = path.join(getUploadDirectory(), filename);
-  if (fs.existsSync(target)) {
-    fs.unlinkSync(target);
-  }
+  fs.rmSync(target, { force: true });
 }
 
-export function resolveUploadedFile(filename: string): { filePath: string; contentType: string } | null {
+export function resolveUploadedFile(
+  filename: string,
+): { filePath: string; contentType: string; size: number } | null {
   if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
     return null;
   }
-  const filePath = path.join(getUploadDirectory(), filename);
-  const normalizedDir = getUploadDirectory();
-  if (!filePath.startsWith(normalizedDir + path.sep)) {
-    return null;
-  }
-  if (!fs.existsSync(filePath)) {
+  const dir = getUploadDirectory();
+  const filePath = path.join(dir, filename);
+  if (!filePath.startsWith(dir + path.sep)) {
     return null;
   }
 
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    return null;
+  }
+  if (!stat.isFile()) return null;
+
   const ext = path.extname(filename).toLowerCase();
-  const contentTypeMap: Record<string, string> = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".avif": "image/avif",
-  };
   return {
     filePath,
-    contentType: contentTypeMap[ext] ?? "application/octet-stream",
+    size: stat.size,
+    contentType: CONTENT_TYPES[ext] ?? "application/octet-stream",
   };
 }
